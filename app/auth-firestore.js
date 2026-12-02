@@ -6,7 +6,12 @@
 const Auth = {
   currentUser: null,
   _authListenerAttached: false,
-  _initResolve: null,
+  _initPromise: null,
+  isReady: false,
+  _authStateVersion: 0,
+  _googleAuthInFlight: null,
+  _socialProfilePromises: new Map(),
+  _googleRedirectContextKey: 'dalil.googleAuth.redirectContext',
 
   // ====== Login Rate Limiting (Client UX only) ======
   // Persistent lockout state must be handled by trusted server-side code, never by a browser client.
@@ -67,135 +72,174 @@ const Auth = {
     delete this._loginAttempts[key];
   },
 
-  // ====== التهيئة (تستدعى مرة واحدة) ======
+  // ====== التهيئة: أول حالة Auth ونتيجة redirect تكتملان قبل عرض الواجهة ======
   init() {
-    return new Promise((resolve) => {
-      this._initResolve = resolve;
-      if (this._authListenerAttached) { resolve(this.currentUser); return; }
-      this._authListenerAttached = true;
+    if (this._initPromise) return this._initPromise;
+    this._initPromise = new Promise((resolve) => {
+      if (!auth) {
+        this.isReady = true;
+        resolve(null);
+        return;
+      }
 
-      // Handle redirect result from Google Sign-In
-      auth.getRedirectResult()
+      let resolveFirstState;
+      const firstState = new Promise((done) => { resolveFirstState = done; });
+      let firstStateSettled = false;
+      const settleFirstState = () => {
+        if (firstStateSettled) return;
+        firstStateSettled = true;
+        resolveFirstState();
+      };
+
+      this._authListenerAttached = true;
+      try {
+        auth.onAuthStateChanged((user) => {
+          this._handleAuthStateChange(user)
+            .catch((error) => console.error('Auth state listener failed:', error))
+            .finally(settleFirstState);
+        }, (error) => {
+          console.error('Auth listener error:', error && error.message);
+          settleFirstState();
+        });
+      } catch (error) {
+        console.error('Auth listener error:', error && error.message);
+        settleFirstState();
+      }
+
+      const redirectResult = Promise.resolve()
+        .then(() => auth.getRedirectResult())
         .then((result) => this._completeGoogleRedirect(result))
         .catch((error) => {
-          console.warn('Redirect result error:', error.code);
+          console.warn('Redirect result error:', error && error.code);
           this._reportRedirectAuthError(error);
+          return null;
         });
+      let safetyTimer;
+      const safetyTimeout = new Promise((done) => { safetyTimer = setTimeout(done, 12000); });
 
-      // Timeout: إذا لم يستجب Firebase خلال 8 ثوانٍ
-      const timeout = setTimeout(() => {
-        console.warn('Auth init timeout - continuing without auth');
-        if (this._initResolve) {
-          this._initResolve(null);
-          this._initResolve = null;
-        }
-      }, 8000);
-
-      try {
-        auth.onAuthStateChanged(async (user) => {
-          clearTimeout(timeout);
-          if (user) {
-            try {
-              const userDoc = await db.collection('users').doc(user.uid).get();
-              const userData = userDoc.exists ? userDoc.data() : await this._ensureUserProfile(user);
-
-              this.currentUser = {
-                id: user.uid,
-                uid: user.uid,
-                name: userData.name || user.displayName || 'مستخدم',
-                email: user.email,
-                phone: userData.phone || '',
-                avatar: userData.avatar || user.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || 'U')}&background=3b82f6&color=fff&size=128`,
-                coverImage: userData.coverImage || null,
-                role: userData.role || 'user',
-                verified: userData.verified || false,
-                suspended: userData.suspended || false,
-                bio: userData.bio || '',
-                location: userData.location || '',
-                website: userData.website || '',
-                createdAt: userData.createdAt
-              };
-
-              // إذا كان موقوفاً
-              if (userData.suspended) {
-                await auth.signOut();
-                this.currentUser = null;
-              }
-            } catch (e) {
-              console.error('Auth state error:', e);
-              this.currentUser = {
-                id: user.uid, uid: user.uid,
-                name: user.displayName || 'مستخدم',
-                email: user.email,
-                avatar: user.photoURL || '',
-                role: 'user', verified: false
-              };
-            }
-          } else {
-            this.currentUser = null;
-          }
-
-          if (this._initResolve) {
-            this._initResolve(this.currentUser);
-            this._initResolve = null;
-          }
-
-          // Start notification listener for logged-in users
-          if (this.currentUser) {
-            this._startNotifListener();
-            // Start my-places listener so My Places page has data immediately
-            if (typeof Data !== 'undefined' && Data.getMyPlaces) {
-              Data.getMyPlaces(this.currentUser.id).catch(() => {});
-            }
-          } else {
-            this._stopNotifListener();
-            if (typeof Data !== 'undefined') Data._stopMyPlacesListener();
-          }
-
-          // تحديث الواجهة إذا كان التطبيق مُحمّلاً
-          // لا تمسح صفحات التفاصيل — تدير محتواها بنفسها
-          if (typeof App !== 'undefined' && App.render) {
-            const target = App._authNavigationTarget;
-            const route = (App.getCurrentRoute?.() || location.hash.slice(1) || 'home').split('?')[0].split('/')[0];
-            if (target) {
-              App._authNavigationTarget = null;
-              clearTimeout(App._authNavigationTimeout);
-              App._authNavigationTimeout = null;
-              if (route !== target) {
-                location.hash = target;
-              } else if (App.currentView !== target || App._lastRenderedUserId !== (this.currentUser?.id || null)) {
-                App.currentView = target;
-                App.render();
-              }
-            } else if (this.currentUser && ['login', 'signup'].includes(route) && App._navigateHomeAfterAuth) {
-              App._navigateHomeAfterAuth();
-            } else {
-              const v = App.currentView;
-              if (!['place', 'offer', 'job', 'event', 'editplace'].includes(v)) {
-                App.render();
-              }
-            }
-          }
+      Promise.race([Promise.all([firstState, redirectResult]), safetyTimeout])
+        .then(() => {
+          clearTimeout(safetyTimer);
+          this.isReady = true;
+          resolve(this.currentUser);
         });
-      } catch (e) {
-        console.error('Auth listener error:', e.message);
-        resolve(null);
-      }
     });
+    return this._initPromise;
+  },
+
+  async _handleAuthStateChange(user) {
+    const version = ++this._authStateVersion;
+    if (user) {
+      try {
+        const normalizedUser = await this._normalizeSocialUserOnce(user);
+        if (version !== this._authStateVersion) return;
+        this.currentUser = normalizedUser;
+
+        if (normalizedUser.suspended) {
+          await auth.signOut();
+          if (version === this._authStateVersion) this.currentUser = null;
+        }
+      } catch (error) {
+        if (version !== this._authStateVersion) return;
+        console.error('Auth state error:', error);
+        this.currentUser = {
+          id: user.uid, uid: user.uid,
+          name: user.displayName || 'مستخدم',
+          email: user.email,
+          avatar: user.photoURL || '',
+          role: 'user', verified: false, suspended: false
+        };
+      }
+    } else {
+      this.currentUser = null;
+      this._socialProfilePromises.clear();
+    }
+
+    if (version !== this._authStateVersion) return;
+
+    if (this.currentUser) {
+      this._startNotifListener();
+      if (typeof Data !== 'undefined' && Data.getMyPlaces) {
+        Data.getMyPlaces(this.currentUser.id).catch(() => {});
+      }
+    } else {
+      this._stopNotifListener();
+      if (typeof Data !== 'undefined') Data._stopMyPlacesListener();
+    }
+
+    if (typeof App !== 'undefined' && App._uiReady && App.render) {
+      const target = App._authNavigationTarget;
+      const currentRoute = App.getCurrentRoute?.() || location.hash.slice(1) || 'home';
+      const route = currentRoute.split('?')[0].split('/')[0];
+      if (target) {
+        App._authNavigationTarget = null;
+        clearTimeout(App._authNavigationTimeout);
+        App._authNavigationTimeout = null;
+        if (currentRoute !== target) App._navigateToCleanRoute(target, true);
+        else if (App.currentView !== target.split('/')[0] || App._lastRenderedUserId !== (this.currentUser?.id || null)) {
+          App.currentView = target.split('/')[0];
+          App.render();
+        }
+      } else if (this.currentUser && ['login', 'signup'].includes(route) && App._navigateHomeAfterAuth) {
+        App._navigateHomeAfterAuth();
+      } else {
+        const view = App.currentView;
+        if (!['place', 'offer', 'job', 'event', 'editplace'].includes(view)) App.render();
+      }
+    }
   },
 
   async _completeGoogleRedirect(result) {
-    if (!result || !result.user) return null;
-    const user = await this._normalizeSocialUser(result.user);
-    if (typeof App !== 'undefined' && typeof App._navigateHomeAfterAuth === 'function') {
-      App._navigateHomeAfterAuth();
-    } else if (typeof App !== 'undefined' && App.render) {
-      App.render();
+    this._restoreGoogleRedirectContext();
+
+    if (!result || !result.user) {
+      this._clearGoogleRedirectContext();
+      return null;
     }
+
+    const user = await this._normalizeSocialUserOnce(result.user);
+    this._clearGoogleRedirectContext();
     return user;
   },
 
+  _restoreGoogleRedirectContext() {
+    try {
+      const context = JSON.parse(sessionStorage.getItem(this._googleRedirectContextKey) || 'null');
+      if (context && typeof App !== 'undefined' && context.returnRoute) App._authReturnRoute = context.returnRoute;
+      return context;
+    } catch (_) {
+      return null;
+    }
+  },
+
+  _clearGoogleRedirectContext() {
+    try { sessionStorage.removeItem(this._googleRedirectContextKey); } catch (_) {}
+  },
+
+  _shouldUseGoogleRedirect() {
+    const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
+  },
+
+  _normalizeSocialUserOnce(user) {
+    if (!user || !user.uid) return Promise.reject(new Error('بيانات المستخدم غير صالحة'));
+    const existing = this._socialProfilePromises.get(user.uid);
+    if (existing) return existing;
+
+    const profilePromise = this._normalizeSocialUser(user).then((profile) => {
+      this._socialProfilePromises.set(user.uid, Promise.resolve(profile));
+      return profile;
+    }).catch((error) => {
+      this._socialProfilePromises.delete(user.uid);
+      throw error;
+    });
+    this._socialProfilePromises.set(user.uid, profilePromise);
+    return profilePromise;
+  },
+
   _reportRedirectAuthError(error) {
+    this._restoreGoogleRedirectContext();
+    this._clearGoogleRedirectContext();
     this._handleError(error);
     const messages = {
       'auth/account-exists-with-different-credential': 'هذا البريد مرتبط بحساب مسجل بطريقة أخرى. سجّل الدخول بالطريقة التي استخدمتها سابقاً؛ لا يمكن إكمال Google لهذا البريد تلقائياً.',
@@ -205,7 +249,7 @@ const Auth = {
       'permission-denied': 'تمت مصادقة Google لكن تعذر حفظ ملف الحساب. حاول مجدداً، وإذا تكرر الخطأ تواصل مع الإدارة.'
     };
     this._pendingRedirectAuthError = messages[error && error.code] || 'لم يكتمل تسجيل الدخول باستخدام Google. حاول مجدداً أو سجّل الدخول بالبريد الإلكتروني.';
-    this._flushRedirectAuthError();
+    if (typeof App === 'undefined' || App._uiReady) this._flushRedirectAuthError();
   },
 
   _flushRedirectAuthError() {
@@ -353,12 +397,39 @@ const Auth = {
 
   // ====== تسجيل الدخول بـ Google ======
   async loginWithGoogle() {
+    if (this._googleAuthInFlight) return this._googleAuthInFlight;
+    this._googleAuthInFlight = this._performGoogleLogin();
+    try {
+      return await this._googleAuthInFlight;
+    } finally {
+      this._googleAuthInFlight = null;
+    }
+  },
+
+  async _performGoogleLogin() {
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
 
+    if (this._shouldUseGoogleRedirect()) {
+      let returnRoute = 'home';
+      if (typeof App !== 'undefined' && typeof App._getAuthReturnRoute === 'function') {
+        returnRoute = App._getAuthReturnRoute();
+      }
+      try {
+        sessionStorage.setItem(this._googleRedirectContextKey, JSON.stringify({ returnRoute, startedAt: Date.now() }));
+      } catch (_) {}
+      try {
+        await auth.signInWithRedirect(provider);
+        return { redirecting: true };
+      } catch (error) {
+        this._clearGoogleRedirectContext();
+        throw this._handleError(error);
+      }
+    }
+
     try {
       const userCredential = await auth.signInWithPopup(provider);
-      return await this._normalizeSocialUser(userCredential.user);
+      return await this._normalizeSocialUserOnce(userCredential.user);
     } catch (error) {
       // ربط الحساب: إذا كان البريد مسجل بطريقة أخرى
       if (error && error.code === 'auth/account-exists-with-different-credential') {
@@ -377,15 +448,6 @@ const Auth = {
         } catch (linkErr) {
           if (linkErr.code === 'auth/account-exists-with-different-credential') throw linkErr;
           // fallback
-        }
-      }
-      // popup blocked or internal error — نحاول redirect كخيار أخير
-      if (error && (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment' || error.code === 'auth/internal-error' || error.code === 'auth/cancelled-popup-request')) {
-        try {
-          await auth.signInWithRedirect(provider);
-          return { redirecting: true };
-        } catch (redirectError) {
-          throw this._handleError(redirectError);
         }
       }
       throw this._handleError(error);
@@ -546,11 +608,17 @@ const Auth = {
       id: user.uid,
       uid: user.uid,
       name: userData.name || user.displayName || 'مستخدم',
-      email: user.email,
-      phone: userData.phone || '',
-      avatar: userData.avatar || user.photoURL,
+      email: user.email || userData.email || '',
+      phone: userData.phone || user.phoneNumber || '',
+      avatar: userData.avatar || user.photoURL || '',
+      coverImage: userData.coverImage || null,
       role: userData.role || 'user',
-      verified: userData.verified || false
+      verified: userData.verified || false,
+      suspended: userData.suspended || false,
+      bio: userData.bio || '',
+      location: userData.location || '',
+      website: userData.website || '',
+      createdAt: userData.createdAt
     };
 
     return this.currentUser;

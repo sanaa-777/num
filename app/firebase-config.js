@@ -2,9 +2,14 @@
 // Firebase Configuration - الدليل اليمني التجاري
 // =============================================
 
+var firebaseHost = typeof window !== 'undefined' ? window.location.hostname : '';
+var firebaseAuthDomain = ['dalil-yemen-deel.web.app', 'deel-39f2e.web.app'].includes(firebaseHost)
+  ? firebaseHost
+  : 'deel-39f2e.firebaseapp.com';
+
 var firebaseConfig = {
   apiKey: "AIzaSyBAGdUGSb1tAVNA_PC6LbNM_jTG6P6VdG4",
-  authDomain: "deel-39f2e.firebaseapp.com",
+  authDomain: firebaseAuthDomain,
   projectId: "deel-39f2e",
   storageBucket: "deel-39f2e.firebasestorage.app",
   messagingSenderId: "915094552048",

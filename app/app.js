@@ -4,6 +4,7 @@
 const App = {
   currentView: 'home', searchQuery: '', selectedCategory: null, selectedSubCategory: null, selectedCity: null, _selectedRating: 0, _initialized: false, _lastRenderedView: null, _scrollPositions: {}, _isRestoringScroll: false,
   _authNavigationTarget: null, _authNavigationTimeout: null, _lastRenderedUserId: null,
+  _uiReady: false, _lastNonAuthRoute: null, _authReturnRoute: null, _googleLoginInProgress: false,
 
   // ====== HTML Sanitization (XSS Prevention) ======
   _escHtml(str) {
@@ -128,26 +129,28 @@ const App = {
   async init() {
     if (this._initialized) return;
     this._initialized = true;
-    // Remove loading skeleton if present
-    var _sk = document.getElementById('initial-loader');
-    if (_sk) _sk.remove();
     this._bindCleanRouteNavigation();
     try {
       this.initDarkMode();
       this.initLang();
-      
-      // Wait for auth first (with timeout) to avoid logout flash
-      const authTimeout = new Promise(resolve => setTimeout(() => resolve(null), 5000));
-      await Promise.race([Auth.init(), authTimeout]);
+
+      // Firebase's initial observer and any OAuth redirect result settle before auth UI is shown.
+      await Auth.init();
+      this._uiReady = true;
+      window.addEventListener('pageshow', () => this._restoreGoogleAuthButtons());
+      const loader = document.getElementById('initial-loader');
+      if (loader) loader.remove();
       
       // Now render with auth state
       // If hash is a detail view, don't render home first (prevents flicker)
       let initHash = this.getCurrentRoute();
       let initView = initHash.split('/')[0];
       if (Auth.currentUser && ['login', 'signup'].includes(initView)) {
-        window.history.replaceState(window.history.state, '', '/');
-        initHash = 'home';
-        initView = 'home';
+        const returnRoute = this._getAuthReturnRoute();
+        this._authReturnRoute = null;
+        this._navigateToCleanRoute(returnRoute, true);
+        initHash = this.getCurrentRoute();
+        initView = initHash.split('/')[0];
       }
       const isDetailView = ['place', 'offer', 'job', 'event'].includes(initView);
       
@@ -227,6 +230,15 @@ const App = {
     const hash = this.getCurrentRoute();
     this._syncCleanRouteUrl(hash);
     const [view, ...params] = hash.split('?')[0].split('/');
+    if (!['login', 'signup'].includes(view)) {
+      this._lastNonAuthRoute = hash;
+    } else if (!this._authReturnRoute && this._lastNonAuthRoute) {
+      this._authReturnRoute = this._lastNonAuthRoute;
+    }
+    if (Auth.currentUser && ['login', 'signup'].includes(view)) {
+      this._navigateHomeAfterAuth();
+      return;
+    }
     if (view === 'search') {
       const searchParams = new URLSearchParams(window.location.search);
       if (searchParams.has('q')) this.searchQuery = searchParams.get('q') || '';
@@ -251,7 +263,7 @@ const App = {
   },
 
   _beginAuthNavigation() {
-    this._authNavigationTarget = 'home';
+    this._authNavigationTarget = this._getAuthReturnRoute();
     clearTimeout(this._authNavigationTimeout);
     this._authNavigationTimeout = setTimeout(() => {
       this._authNavigationTarget = null;
@@ -265,17 +277,41 @@ const App = {
     this._authNavigationTarget = null;
   },
 
-  _navigateHomeAfterAuth() {
-    const hashView = this.getCurrentRoute().split('?')[0].split('/')[0];
+  _getAuthReturnRoute() {
+    const candidate = this._authReturnRoute || this._lastNonAuthRoute || 'home';
+    const route = String(candidate).replace(/^#|^\/+/, '');
+    const routePath = route.split('?')[0];
+    if (!route || ['login', 'signup'].includes(routePath) || !this._isKnownRoute(routePath)) return 'home';
+    return route;
+  },
+
+  _navigateHomeAfterAuth(destination) {
+    const target = destination || this._getAuthReturnRoute();
+    const currentRoute = this.getCurrentRoute();
     const userId = Auth.currentUser?.id || null;
-    if (hashView !== 'home') {
-      this._navigateToCleanRoute('home');
+    this._authReturnRoute = null;
+    this._cancelAuthNavigation();
+    if (Auth._clearGoogleRedirectContext) Auth._clearGoogleRedirectContext();
+    if (currentRoute !== target) {
+      this._navigateToCleanRoute(target, true);
       return;
     }
-    if (this.currentView !== 'home' || this._lastRenderedUserId !== userId) {
-      this.currentView = 'home';
+    if (this.currentView !== target.split('/')[0] || this._lastRenderedUserId !== userId) {
+      this.currentView = target.split('/')[0];
       this.render();
     }
+  },
+
+  _restoreGoogleAuthButtons() {
+    document.querySelectorAll('[data-google-auth-loading="true"]').forEach((button) => {
+      button.disabled = false;
+      button.innerHTML = button.dataset.originalHtml || 'المتابعة باستخدام Google';
+      button.style.opacity = '1';
+      button.style.pointerEvents = 'auto';
+      button.removeAttribute('aria-busy');
+      delete button.dataset.googleAuthLoading;
+    });
+    this._googleLoginInProgress = false;
   },
 
   // ====== Notification Badge Updater (Unified) ======
@@ -2262,18 +2298,28 @@ const App = {
     }
   },
   async doGoogleLogin() {
+    if (this._googleLoginInProgress) return;
+    if (Auth.currentUser) {
+      this._navigateHomeAfterAuth();
+      return;
+    }
+
     const btn = document.getElementById('googleLoginBtn') || document.getElementById('googleSignupBtn');
+    this._googleLoginInProgress = true;
     if (btn) {
       btn.disabled = true;
       btn.dataset.originalHtml = btn.innerHTML;
+      btn.dataset.googleAuthLoading = 'true';
+      btn.setAttribute('aria-busy', 'true');
       btn.innerHTML = '<svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1"/></svg> جاري تسجيل الدخول...';
       btn.style.opacity = '0.7';
       btn.style.pointerEvents = 'none';
     }
+    let redirecting = false;
     try {
       this._beginAuthNavigation();
       const result = await Auth.loginWithGoogle();
-      if (result && result.redirecting) { this._cancelAuthNavigation(); return; }
+      if (result && result.redirecting) { redirecting = true; return; }
       this._navigateHomeAfterAuth();
     } catch (e) {
       this._cancelAuthNavigation();
@@ -2281,18 +2327,16 @@ const App = {
       if (msg && !msg.includes('تم إغلاق')) {
         const errEl = document.getElementById('loginError') || document.getElementById('signupError');
         if (errEl) {
-          errEl.textContent = msg;
+          const message = errEl.querySelector('span');
+          if (message) message.textContent = msg;
+          else errEl.textContent = msg;
           errEl.classList.remove('hidden');
         } else {
           App.showToast(msg, 'error');
         }
       }
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = btn.dataset.originalHtml || btn.innerHTML;
-        btn.style.opacity = '1';
-        btn.style.pointerEvents = 'auto';
-      }
+    } finally {
+      if (!redirecting) this._restoreGoogleAuthButtons();
     }
   },
   // ====== IMAGE GALLERY ======
