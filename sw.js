@@ -103,6 +103,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) {
     // Never cache Firebase Auth, Firestore, Storage, or Google API calls
     const host = url.hostname;
+    // Firebase Auth loads its Google Identity helper from this distinct host.
+    // Let the browser fetch it directly; the generic SW fallback can fail its script load.
+    if (host === 'apis.google.com') return;
     if (host.includes('googleapis.com') || host.includes('firebaseio.com') ||
         host.includes('firebase.google.com') || host.includes('gstatic.com/firebase')) {
       event.respondWith(fetch(event.request, { cache: 'no-store' }));

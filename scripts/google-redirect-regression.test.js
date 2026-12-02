@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const authSource = fs.readFileSync('app/auth-firestore.js', 'utf8');
 const appSource = fs.readFileSync('app/app.js', 'utf8');
 const firebaseConfigSource = fs.readFileSync('app/firebase-config.js', 'utf8');
+const swSource = fs.readFileSync('sw.js', 'utf8');
 
 function extractMethod(source, name) {
   const marker = `  ${name}(`;
@@ -53,6 +54,13 @@ async function main() {
     'the Firebase default Hosting alias also uses same-domain auth');
   assert.equal(readFirebaseConfig('localhost').authDomain, 'deel-39f2e.firebaseapp.com',
     'non-production hosts retain the existing Firebase auth domain');
+
+  const googleApiBypass = swSource.indexOf("if (host === 'apis.google.com') return;");
+  const genericExternalFallback = swSource.indexOf(
+    'event.respondWith(networkFirst(event.request).catch(() => caches.match(event.request)))'
+  );
+  assert.ok(googleApiBypass !== -1 && googleApiBypass < genericExternalFallback,
+    'Google Auth helper requests bypass the generic external Service Worker fallback');
 
   assert.match(authSource, /if \(this\._initPromise\) return this\._initPromise/,
     'auth initialization is a single shared promise');
