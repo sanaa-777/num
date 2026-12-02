@@ -55,12 +55,14 @@ async function main() {
   assert.equal(readFirebaseConfig('localhost').authDomain, 'deel-39f2e.firebaseapp.com',
     'non-production hosts retain the existing Firebase auth domain');
 
-  const googleApiBypass = swSource.indexOf("if (host === 'apis.google.com') return;");
+  const googleAssetBypass = swSource.search(
+    /if \(host === 'apis\.google\.com' \|\| host === 'googleusercontent\.com' \|\|\s*host\.endsWith\('\.googleusercontent\.com'\)\) return;/
+  );
   const genericExternalFallback = swSource.indexOf(
     'event.respondWith(networkFirst(event.request).catch(() => caches.match(event.request)))'
   );
-  assert.ok(googleApiBypass !== -1 && googleApiBypass < genericExternalFallback,
-    'Google Auth helper requests bypass the generic external Service Worker fallback');
+  assert.ok(googleAssetBypass !== -1 && googleAssetBypass < genericExternalFallback,
+    'Google Auth scripts and profile avatars bypass the generic external Service Worker fallback');
 
   assert.match(authSource, /if \(this\._initPromise\) return this\._initPromise/,
     'auth initialization is a single shared promise');
