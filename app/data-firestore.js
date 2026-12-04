@@ -1291,7 +1291,6 @@ const Data = {
   preloadHome() {
     if (this._homePreloadPromise) return this._homePreloadPromise;
     this._homePreloadPromise = Promise.allSettled([
-      this.loadCategories(),
       this.getPlaces(),
       Ads.getAll(),
       Offers.getAll(),
@@ -1305,9 +1304,20 @@ const Data = {
   // تحميل مسبق لجميع البيانات
   async preloadAll() {
     // تحميل التصنيفات من Firestore
+    const categoryKey = categories => JSON.stringify((categories || []).map(category => [
+      category.id, category.name, category.icon, category.color, category.active !== false,
+      (category.subs || []).map(sub => [sub.id, sub.name, sub.icon, sub.active !== false])
+    ]));
+    const categoriesBeforeLoad = categoryKey(this.categories);
+    const categoriesPromise = this.loadCategories();
+    categoriesPromise.then(() => {
+      if (categoriesBeforeLoad !== categoryKey(this.categories) && typeof App !== 'undefined') {
+        App._queueDataRender?.();
+      }
+    }).catch(() => {});
     try {
       await Promise.race([
-        this.loadCategories(),
+        categoriesPromise,
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000))
       ]);
     } catch(e) { console.log('Categories load skipped:', e.message); }

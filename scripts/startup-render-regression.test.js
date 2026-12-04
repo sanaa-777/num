@@ -23,8 +23,12 @@ assert.doesNotMatch(app, /}, 3000\);/, 'no three-second full-app redraw timer re
 assert.match(app, /Data\.preloadAll\(\)\s*\.then\(\(\) => Admin\.refreshUnreadCount/, 'secondary preload stays non-blocking and does not redraw the page');
 
 assert.match(data, /_homePreloadPromise:\s*null/, 'home preload is single-flight per app lifecycle');
-assert.match(data, /preloadHome\(\)[\s\S]*?Promise\.allSettled\([\s\S]*?this\.loadCategories\(\)[\s\S]*?this\.getPlaces\(\)[\s\S]*?Ads\.getAll\(\)[\s\S]*?Offers\.getAll\(\)[\s\S]*?Jobs\.getAll\(\)[\s\S]*?Events\.getAll\(\)[\s\S]*?Pricing\.getAll\(\)/,
-  'all public home data stores are warmed in one coordinated parallel batch');
+assert.match(data, /preloadHome\(\)[\s\S]*?Promise\.allSettled\([\s\S]*?this\.getPlaces\(\)[\s\S]*?Ads\.getAll\(\)[\s\S]*?Offers\.getAll\(\)[\s\S]*?Jobs\.getAll\(\)[\s\S]*?Events\.getAll\(\)[\s\S]*?Pricing\.getAll\(\)/,
+  'public home stores are warmed together without blocking on the categories network get');
+assert.doesNotMatch(data.slice(data.indexOf('preloadHome()'), data.indexOf('// تحميل مسبق لجميع البيانات')), /loadCategories\(\)/,
+  'category reads are excluded from the first-paint gate');
+assert.match(data, /categoriesPromise\.then\(\(\) => \{[\s\S]*?categoriesBeforeLoad !== categoryKey\(this\.categories\)[\s\S]*?App\._queueDataRender\?\.\(\)/,
+  'background category enrichment only redraws when category data actually differs');
 assert.match(data, /_placesSnapshotKey/, 'places snapshots are fingerprinted');
 assert.match(data, /hasChanged && typeof App !== 'undefined'\) App\._queueDataRender/, 'places trigger at most a coordinated render after a real change');
 assert.match(data, /first cache snapshot is enough to paint the app[\s\S]*?resolve\(this\._placesCache\)/,
