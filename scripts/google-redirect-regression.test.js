@@ -66,8 +66,10 @@ async function main() {
 
   assert.match(authSource, /if \(this\._initPromise\) return this\._initPromise/,
     'auth initialization is a single shared promise');
-  assert.match(authSource, /Promise\.all\(\[firstState, redirectResult\]\)/,
-    'initial auth state and redirect result are both awaited before readiness');
+  assert.match(authSource, /Promise\.race\(\[firstState, safetyTimeout\]\)/,
+    'app readiness follows the first auth state without waiting on network profile enrichment');
+  assert.match(authSource, /auth\.getRedirectResult\(\)[\s\S]*?_completeGoogleRedirect\(result\)/,
+    'Google redirect completion remains active independently of app-shell readiness');
   assert.match(authSource, /this\._reportRedirectAuthError\(error\)/,
     'redirect failures are surfaced instead of leaving the app waiting');
   assert.match(authSource, /version !== this\._authStateVersion/,

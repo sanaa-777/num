@@ -5,6 +5,7 @@ const App = {
   currentView: 'home', searchQuery: '', selectedCategory: null, selectedSubCategory: null, selectedCity: null, _selectedRating: 0, _initialized: false, _lastRenderedView: null, _scrollPositions: {}, _isRestoringScroll: false,
   _authNavigationTarget: null, _authNavigationTimeout: null, _lastRenderedUserId: null,
   _uiReady: false, _lastNonAuthRoute: null, _authReturnRoute: null, _googleLoginInProgress: false,
+  _initialDataReady: false, _dataRenderTimer: null,
 
   // ====== HTML Sanitization (XSS Prevention) ======
   _escHtml(str) {
@@ -126,6 +127,16 @@ const App = {
     return '967' + cleaned;
   },
 
+  _queueDataRender() {
+    if (!this._initialDataReady) return;
+    const detailViews = ['place', 'offer', 'job', 'event', 'editplace'];
+    if (detailViews.includes(this.currentView)) return;
+    clearTimeout(this._dataRenderTimer);
+    this._dataRenderTimer = setTimeout(() => {
+      if (this._initialDataReady && !detailViews.includes(this.currentView)) this.render();
+    }, 120);
+  },
+
   async init() {
     if (this._initialized) return;
     this._initialized = true;
@@ -134,15 +145,15 @@ const App = {
       this.initDarkMode();
       this.initLang();
 
-      // Firebase's initial observer and any OAuth redirect result settle before auth UI is shown.
+      // Resolve the initial local auth state before showing auth UI; OAuth redirect
+      // processing continues independently so a slow result cannot hold the app shell.
       await Auth.init();
       this._uiReady = true;
       window.addEventListener('pageshow', () => this._restoreGoogleAuthButtons());
-      const loader = document.getElementById('initial-loader');
-      if (loader) loader.remove();
       
       // Now render with auth state
-      // If hash is a detail view, don't render home first (prevents flicker)
+      // Load the public home snapshot before painting it to avoid a blank/default
+      // home followed by several full-page replacements.
       let initHash = this.getCurrentRoute();
       let initView = initHash.split('/')[0];
       if (Auth.currentUser && ['login', 'signup'].includes(initView)) {
@@ -152,56 +163,31 @@ const App = {
         initHash = this.getCurrentRoute();
         initView = initHash.split('/')[0];
       }
-      const isDetailView = ['place', 'offer', 'job', 'event'].includes(initView);
-      
-      if (isDetailView) {
-        // Show loading state instead of home
-        this.currentView = initView;
-        this.handleRoute();
-      } else {
-        this.render();
-        this.handleRoute();
+      const needsHomeData = ['home', 'category', 'subcategory', 'city', 'search'].includes(initView);
+      if (needsHomeData && typeof Data.preloadHome === 'function') {
+        let preloadTimer;
+        await Promise.race([
+          Data.preloadHome(),
+          new Promise((resolve) => { preloadTimer = setTimeout(resolve, 5000); })
+        ]);
+        clearTimeout(preloadTimer);
       }
+      const loader = document.getElementById('initial-loader');
+      if (loader) loader.remove();
+      this._initialDataReady = true;
+      this.currentView = initView;
+      this.handleRoute();
       if (Auth._flushRedirectAuthError) Auth._flushRedirectAuthError();
       window.addEventListener('hashchange', () => this.handleRoute());
       window.addEventListener('popstate', () => this.handleRoute());
       
       // Load remaining data in background
-      // Preload ads EARLY so renderPosition() has data on first render
-      Ads.getAll().catch(() => {});
-      Data.preloadAll().then(() => {
-        Admin.refreshUnreadCount().catch(() => {});
-        return Promise.all([
-          Ads.getAll().catch(() => {}),
-          Offers.getAll().catch(() => {}),
-          Jobs.getAll().catch(() => {}),
-          Events.getAll().catch(() => {}),
-          Pricing.getAll().catch(() => {})
-        ]);
-      }).then(() => {
-        // Only re-render for non-detail views
-        // Detail views handle their own data loading in showPlace/showItemDetail
-        const curHash = this.getCurrentRoute();
-        const curView = curHash.split('/')[0];
-        const isDetail = ['place', 'offer', 'job', 'event'].includes(curView);
-        if (!isDetail) {
-          this.render();
-          this.handleRoute();
-        }
-      }).catch(e => {
-        console.warn('Background data load:', e.message);
-      });
-
-      // Delayed re-render: ensures ads and other late-loaded data appear
-      setTimeout(() => {
-        const curHash = this.getCurrentRoute();
-        const curView = curHash.split('/')[0];
-        const isDetail = ['place', 'offer', 'job', 'event'].includes(curView);
-        if (!isDetail && Ads._cache && Ads._cache.length > 0) {
-          this.render();
-          this.handleRoute();
-        }
-      }, 3000);
+      // Load private/secondary caches without rebuilding the whole page when
+      // those requests finish. Live listeners schedule a single render only
+      // when their underlying document set actually changes.
+      Data.preloadAll()
+        .then(() => Admin.refreshUnreadCount().catch(() => {}))
+        .catch(e => console.warn('Background data load:', e.message));
 
       // إخفاء الاقتراحات عند النقر خارجها
       document.addEventListener('click', (e) => {

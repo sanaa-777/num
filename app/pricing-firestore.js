@@ -17,6 +17,7 @@ const Pricing = {
   ],
 
   _listener: null,
+  _snapshotKey: null,
 
   async getAll() {
     if (this._listener) return this._cache || [];
@@ -26,26 +27,29 @@ const Pricing = {
         let query = db.collection('pricing');
         try { query = query.orderBy('createdAt', 'desc'); } catch(e) {}
 
-        this._listener = query.onSnapshot((snapshot) => {
+        this._listener = query.onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+          const snapshotKey = snapshot.docs.map(d => `${d.id}:${d.updateTime?.toMillis?.() || JSON.stringify(d.data())}`).join('|');
+          const changed = snapshotKey !== this._snapshotKey;
+          this._snapshotKey = snapshotKey;
           this._cache = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
           this._cacheTime = Date.now();
+          if (changed && typeof App !== 'undefined') App._queueDataRender?.();
 
-          // Debounced re-render to prevent flickering
-          if (typeof App !== 'undefined' && App._initialized) {
-            clearTimeout(this._renderDebounce);
-            this._renderDebounce = setTimeout(function() { var v = App.currentView; if (["place","offer","job","event","editplace"].indexOf(v) === -1) App.render(); }, 300);
-          }
-
+          // Resolve from the first available snapshot (including local cache);
+          // the live listener continues to apply server changes afterward.
           resolve(this._cache);
         }, (error) => {
           // If orderBy failed due to missing index, retry without it
           if (error.code === 'failed-precondition') {
             this._listener = null;
             let retryQuery = db.collection('pricing');
-            this._listener = retryQuery.onSnapshot((snap) => {
+            this._listener = retryQuery.onSnapshot({ includeMetadataChanges: true }, (snap) => {
+              const snapshotKey = snap.docs.map(d => `${d.id}:${d.updateTime?.toMillis?.() || JSON.stringify(d.data())}`).join('|');
+              const changed = snapshotKey !== this._snapshotKey;
+              this._snapshotKey = snapshotKey;
               this._cache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
               this._cacheTime = Date.now();
-              if (typeof App !== 'undefined' && App._initialized) { var _v = App.currentView; if (['place','offer','job','event','editplace'].indexOf(_v) === -1) App.render(); }
+              if (changed && typeof App !== 'undefined') App._queueDataRender?.();
               resolve(this._cache);
             }, (retryErr) => {
               console.error('Pricing retry listener error:', retryErr);

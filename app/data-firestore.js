@@ -535,6 +535,7 @@ const Data = {
   // ====== الأماكن (Firestore) ======
   _placesListener: null,
   _renderDebounce: null,
+  _placesSnapshotKey: null,
   
   _pageSize: 200,
   _lastDoc: null,
@@ -556,7 +557,7 @@ const Data = {
             try { query = query.orderBy('createdAt', 'desc'); } catch(e) {}
           }
           
-          this._placesListener = query.onSnapshot((snapshot) => {
+          this._placesListener = query.onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
             const newData = snapshot.docs.map(doc => {
               const d = doc.data();
               const place = { id: doc.id, ...d };
@@ -567,28 +568,16 @@ const Data = {
               if (!place.images) place.images = [];
               return place;
             });
-            this._lastDoc = snapshot.docs[snapshot.docs.length - 1] || null;
-            this._hasMore = snapshot.docs.length >= this._pageSize;
-            const oldData = this._placesCache || [];
+          this._lastDoc = snapshot.docs[snapshot.docs.length - 1] || null;
+          this._hasMore = snapshot.docs.length >= this._pageSize;
+            const snapshotKey = snapshot.docs.map(doc => `${doc.id}:${doc.updateTime?.toMillis?.() || JSON.stringify(doc.data())}`).join('|');
+            const hasChanged = snapshotKey !== this._placesSnapshotKey;
+            this._placesSnapshotKey = snapshotKey;
             this._placesCache = newData;
             this._placesCacheTime = Date.now();
-            
-            // Only re-render if data actually changed AND we're not on a detail view
-            // Detail views (place/offer/job/event) manage their own content
-            const hasChanged = newData.length !== oldData.length || 
-              JSON.stringify(newData.map(p=>p.id).sort()) !== JSON.stringify(oldData.map(p=>p.id).sort());
-            
-            if (hasChanged && typeof App !== 'undefined' && App._initialized) {
-              clearTimeout(this._renderDebounce);
-              this._renderDebounce = setTimeout(() => {
-                // Don't wipe detail views — they render their own content
-                const curView = App.currentView;
-                if (!['place', 'offer', 'job', 'event', 'editplace'].includes(curView)) {
-                  App.render();
-                }
-              }, 300);
-            }
-            
+            if (hasChanged && typeof App !== 'undefined') App._queueDataRender?.();
+            // The first cache snapshot is enough to paint the app; keep the
+            // listener alive so server changes arrive without blocking startup.
             resolve(this._placesCache);
           }, (error) => {
             // If orderBy failed, retry without it
@@ -1293,6 +1282,24 @@ const Data = {
     const currentUserId = userId || (typeof Auth !== 'undefined' ? Auth.currentUser?.id : null);
     const myPlaces = this._myPlacesCache || [];
     return currentUserId ? myPlaces.filter(p => p.owner === currentUserId) : myPlaces.slice();
+  },
+
+  _homePreloadPromise: null,
+
+  // First paint uses one parallel batch of public data. Each manager owns one
+  // Firestore listener/cache; this method only coordinates their first snapshots.
+  preloadHome() {
+    if (this._homePreloadPromise) return this._homePreloadPromise;
+    this._homePreloadPromise = Promise.allSettled([
+      this.loadCategories(),
+      this.getPlaces(),
+      Ads.getAll(),
+      Offers.getAll(),
+      Jobs.getAll(),
+      Events.getAll(),
+      Pricing.getAll()
+    ]).then(() => undefined);
+    return this._homePreloadPromise;
   },
 
   // تحميل مسبق لجميع البيانات

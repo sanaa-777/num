@@ -95,8 +95,10 @@ const Auth = {
       try {
         auth.onAuthStateChanged((user) => {
           this._handleAuthStateChange(user)
-            .catch((error) => console.error('Auth state listener failed:', error))
-            .finally(settleFirstState);
+            .catch((error) => console.error('Auth state listener failed:', error));
+          // Firebase has resolved the local session. Profile enrichment may
+          // perform Firestore reads/writes, but must not hold the entire app shell.
+          settleFirstState();
         }, (error) => {
           console.error('Auth listener error:', error && error.message);
           settleFirstState();
@@ -117,7 +119,8 @@ const Auth = {
       let safetyTimer;
       const safetyTimeout = new Promise((done) => { safetyTimer = setTimeout(done, 12000); });
 
-      Promise.race([Promise.all([firstState, redirectResult]), safetyTimeout])
+      redirectResult.catch((error) => console.warn('Redirect result processing failed:', error && error.message));
+      Promise.race([firstState, safetyTimeout])
         .then(() => {
           clearTimeout(safetyTimer);
           this.isReady = true;
@@ -184,7 +187,7 @@ const Auth = {
         App._navigateHomeAfterAuth();
       } else {
         const view = App.currentView;
-        if (!['place', 'offer', 'job', 'event', 'editplace'].includes(view)) App.render();
+        if (App._initialDataReady && !['place', 'offer', 'job', 'event', 'editplace'].includes(view)) App.render();
       }
     }
   },
