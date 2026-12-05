@@ -407,6 +407,15 @@ const App = {
       // Skip rendering main content for detail views (they set innerHTML directly)
       const isDetail = ['place', 'offer', 'job', 'event'].includes(this.currentView);
       const mainContent = isDetail ? '' : (this['render_' + this.currentView]?.() || '');
+      if (this.currentView !== 'editplace') {
+        if (this._editMapInitTimeout) { clearTimeout(this._editMapInitTimeout); this._editMapInitTimeout = null; }
+        this._destroyMapProperty('_editMap');
+        this._editMarker = null;
+      }
+      if (this.currentView !== 'place') {
+        if (this._detailMapInitTimeout) { clearTimeout(this._detailMapInitTimeout); this._detailMapInitTimeout = null; }
+        this._destroyMapProperty('_detailMap');
+      }
       app.innerHTML = `<div class="min-h-screen ${bg}">${this.renderHeader(user)}${Ads.renderPosition('header')}<main class="fade-in pb-20 md:pb-0">${mainContent}</main>${this.renderFooter()}${this.renderBottomNav(user)}</div>`;
       this._normalizeRouteLinks(app);
       this.initIcons();
@@ -1089,6 +1098,16 @@ const App = {
 
   // ====== PLACE DETAILS ======
   showPlace(pid) {
+    if (this._mapInitTimeout) { clearTimeout(this._mapInitTimeout); this._mapInitTimeout = null; }
+    if (this._leafletRetryTimeout) { clearTimeout(this._leafletRetryTimeout); this._leafletRetryTimeout = null; }
+    if (this._editMapInitTimeout) { clearTimeout(this._editMapInitTimeout); this._editMapInitTimeout = null; }
+    if (this._detailMapInitTimeout) clearTimeout(this._detailMapInitTimeout);
+    this._detailMapInitTimeout = null;
+    this._destroyMapProperty('placeMap');
+    this._destroyMapProperty('_editMap');
+    this._destroyMapProperty('_detailMap');
+    this.placeMarker = null;
+    this._editMarker = null;
     const place = Data.getPlacesSync().find(p => p.id === pid);
     if (!place) {
       // Data not loaded yet - show loading and wait
@@ -1264,11 +1283,15 @@ const App = {
             </div>` : ''}
             
             <!-- Map Location -->
-            ${(place.lat && place.lng) ? `
+            ${this._parseMapCoordinates(place.lat, place.lng) ? `
             <div class="mb-4">
               <h4 class="text-sm font-bold text-gray-700 mb-2 flex items-center gap-1.5"><i data-lucide="map" class="w-4 h-4 text-gray-500"></i>الموقع على الخريطة</h4>
-              <div id="placeDetailMap" class="rounded-xl overflow-hidden border border-gray-200" style="height:200px;"></div>
-              <a href="https://www.google.com/maps?q=${place.lat},${place.lng}" target="_blank" class="mt-2 text-blue-600 text-xs flex items-center gap-1 hover:underline"><i data-lucide="external-link" class="w-3 h-3"></i>فتح في خرائط جوجل</a>
+              <div class="relative rounded-xl overflow-hidden border border-gray-200" style="height:320px;min-height:280px;">
+                <div id="placeDetailMap" style="position:absolute;inset:0;"></div>
+                <div id="placeDetailMapLoading" role="status" aria-live="polite" style="position:absolute;inset:0;z-index:800;display:flex;align-items:center;justify-content:center;background:#f9fafb;pointer-events:none;">
+                  <div style="text-align:center;color:#64748b;font-size:12px;">جاري تحميل الخريطة...</div>
+                </div>
+              </div>
             </div>` : ''}
           </div>
         </div>
@@ -1290,20 +1313,22 @@ const App = {
     this.initIcons();
     // Initialize gallery if images exist
     this.initGallery(placeImages);
-    // Initialize map if coordinates exist
-    if (place.lat && place.lng) {
-      setTimeout(() => {
-        if (typeof L === 'undefined') return;
+    const detailCoordinates = this._parseMapCoordinates(place.lat, place.lng);
+    if (detailCoordinates) {
+      this._detailMapInitTimeout = setTimeout(() => {
         const mapEl = document.getElementById('placeDetailMap');
-        if (mapEl) {
-          try {
-            const map = L.map('placeDetailMap', { attributionControl: false }).setView([parseFloat(place.lat), parseFloat(place.lng)], 15);
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
-            L.marker([parseFloat(place.lat), parseFloat(place.lng)]).addTo(map).bindPopup(App.h(place.name));
-            setTimeout(() => map.invalidateSize(), 300);
-          } catch (e) { console.error('Detail map error:', e); }
+        if (!mapEl || !mapEl.isConnected || typeof L === 'undefined') {
+          this._detailMapInitTimeout = null;
+          return;
         }
-      }, 500);
+        try {
+          this._detailMap = this._createInteractiveMap('placeDetailMap', detailCoordinates, 16);
+          this._watchMapTiles(this._detailMap, 'placeDetailMapLoading', '_detailMap');
+          L.marker(detailCoordinates).addTo(this._detailMap).bindPopup(this.h(place.name));
+          setTimeout(() => { if (this._detailMap && mapEl.isConnected) this._detailMap.invalidateSize({ pan: false }); }, 150);
+        } catch (e) { console.error('Detail map error:', e); }
+        this._detailMapInitTimeout = null;
+      }, 100);
     }
   },
 
@@ -2493,6 +2518,89 @@ const App = {
   placeMarker: null,
   _mapInitTimeout: null,
   _leafletRetryTimeout: null,
+  _detailMap: null,
+  _detailMapInitTimeout: null,
+  _editMap: null,
+  _editMapInitTimeout: null,
+
+  _parseMapCoordinates(lat, lng) {
+    if (lat === null || lat === undefined || lng === null || lng === undefined || String(lat).trim() === '' || String(lng).trim() === '') return null;
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+    return [latitude, longitude];
+  },
+
+  _writeMapCoordinates(lat, lng, latInputId, lngInputId) {
+    const coordinates = this._parseMapCoordinates(lat, lng);
+    if (!coordinates) return null;
+    const latInput = document.getElementById(latInputId);
+    const lngInput = document.getElementById(lngInputId);
+    if (latInput) latInput.value = coordinates[0].toFixed(6);
+    if (lngInput) lngInput.value = coordinates[1].toFixed(6);
+    return coordinates;
+  },
+
+  _createInteractiveMap(containerId, center, zoom) {
+    const map = L.map(containerId, { zoomControl: true, scrollWheelZoom: true, attributionControl: true, keyboard: true });
+    map.setView(center, zoom);
+    map._dalilTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      keepBuffer: 1,
+      updateWhenIdle: true,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
+    }).addTo(map);
+    return map;
+  },
+
+  _destroyMapProperty(property) {
+    const map = this[property];
+    if (!map) return;
+    if (map._dalilTileWatchdog) clearTimeout(map._dalilTileWatchdog);
+    if (map._dalilTileLayer && map._dalilTileSuccessHandler) map._dalilTileLayer.off('tileload', map._dalilTileSuccessHandler);
+    try { map.off(); map.remove(); } catch (e) { console.warn('Map cleanup failed:', e); }
+    this[property] = null;
+  },
+
+  _watchMapTiles(map, statusElementId, mapProperty) {
+    const layer = map?._dalilTileLayer;
+    if (!layer) return;
+    map._dalilStatusElementId = statusElementId;
+    if (map._dalilTileWatchdog) clearTimeout(map._dalilTileWatchdog);
+    if (map._dalilTileSuccessHandler) layer.off('tileload', map._dalilTileSuccessHandler);
+    map._dalilMapTilesLoaded = false;
+    map._dalilTileSuccessHandler = () => {
+      map._dalilMapTilesLoaded = true;
+      if (map._dalilTileWatchdog) { clearTimeout(map._dalilTileWatchdog); map._dalilTileWatchdog = null; }
+      const status = document.getElementById(statusElementId);
+      if (status) { status.style.display = 'none'; status.style.pointerEvents = 'none'; }
+    };
+    layer.once('tileload', map._dalilTileSuccessHandler);
+    map._dalilTileWatchdog = setTimeout(() => {
+      if (map._dalilMapTilesLoaded || !map._container?.isConnected) return;
+      const status = document.getElementById(statusElementId);
+      if (!status) return;
+      status.style.display = 'flex';
+      status.style.pointerEvents = 'auto';
+      status.innerHTML = `<div style="max-width:260px;text-align:center;padding:14px;color:#475569;font-size:12px;background:rgba(255,255,255,.96);border-radius:12px;box-shadow:0 2px 12px #0002;"><p style="margin:0 0 8px;">تأخر تحميل بلاطات الخريطة. تحقق من اتصال الإنترنت وحاول مجدداً.</p><button type="button" onclick="App.retryMapTiles('${mapProperty}')" style="padding:7px 12px;border-radius:8px;background:#2563eb;color:white;font-weight:600;">إعادة المحاولة</button></div>`;
+    }, 12000);
+  },
+
+  retryMapTiles(mapProperty) {
+    if (!['_detailMap', '_editMap', 'placeMap'].includes(mapProperty)) return;
+    const map = this[mapProperty];
+    const layer = map?._dalilTileLayer;
+    if (!map || !layer) return;
+    const statusElementId = map._dalilStatusElementId;
+    const status = statusElementId ? document.getElementById(statusElementId) : null;
+    if (status) {
+      status.innerHTML = '<div style="text-align:center;color:#64748b;font-size:12px;">جاري تحميل الخريطة...</div>';
+      status.style.display = 'flex';
+      status.style.pointerEvents = 'none';
+    }
+    this._watchMapTiles(map, statusElementId, mapProperty);
+    layer.redraw();
+  },
   
   initPlaceMap() {
     if (this.placeMap) return;
@@ -2511,41 +2619,29 @@ const App = {
       mapEl.style.minHeight = '280px';
       
       if (this._leafletRetryTimeout) { clearTimeout(this._leafletRetryTimeout); this._leafletRetryTimeout = null; }
-      this.placeMap = L.map('placeMap', { 
-        zoomControl: true, 
-        scrollWheelZoom: true,
-        attributionControl: false
-      }).setView([15.3694, 44.191], 7);
-      
-      // Use CartoDB Voyager tiles - fast and reliable
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19,
-        subdomains: 'abcd'
-      }).addTo(this.placeMap);
+      this.placeMap = this._createInteractiveMap('placeMap', [15.3694, 44.191], 7);
+      this.placeMap._dalilStatusElementId = 'placeMapLoading';
+      this._watchMapTiles(this.placeMap, 'placeMapLoading', 'placeMap');
       
       this.placeMap.on('click', (e) => {
         const { lat, lng } = e.latlng;
-        document.getElementById('placeLat').value = lat.toFixed(6);
-        document.getElementById('placeLng').value = lng.toFixed(6);
-        if (this.placeMarker) { this.placeMarker.setLatLng([lat, lng]); }
+        const coordinates = this._writeMapCoordinates(lat, lng, 'placeLat', 'placeLng');
+        if (!coordinates) return;
+        if (this.placeMarker) { this.placeMarker.setLatLng(coordinates); }
         else {
-          this.placeMarker = L.marker([lat, lng], { draggable: true }).addTo(this.placeMap);
-          this.placeMarker.on('dragend', (e) => { const pos = e.target.getLatLng(); document.getElementById('placeLat').value = pos.lat.toFixed(6); document.getElementById('placeLng').value = pos.lng.toFixed(6); });
+          this.placeMarker = L.marker(coordinates, { draggable: true }).addTo(this.placeMap).bindPopup('موقع النشاط');
+          this.placeMarker.on('dragend', (event) => { const pos = event.target.getLatLng(); this._writeMapCoordinates(pos.lat, pos.lng, 'placeLat', 'placeLng'); });
         }
       });
       
       // Force map to recalculate size
       const fixMap = () => {
         if (this.placeMap) {
-          this.placeMap.invalidateSize();
-          const el = document.getElementById('placeMapLoading');
-          if (el) el.style.display = 'none';
+          this.placeMap.invalidateSize({ pan: false });
         }
       };
       fixMap();
       setTimeout(fixMap, 300);
-      setTimeout(fixMap, 800);
-      setTimeout(fixMap, 1500);
     } catch (e) {
       console.error('Map init error:', e);
       const loadingEl = document.getElementById('placeMapLoading');
@@ -2783,6 +2879,9 @@ const App = {
   },
 
   _renderEditPlaceForm(place) {
+    if (this._editMapInitTimeout) { clearTimeout(this._editMapInitTimeout); this._editMapInitTimeout = null; }
+    this._destroyMapProperty('_editMap');
+    this._editMarker = null;
     const app = document.getElementById('app');
     const cat = Data.categories.find(c => c.id === place.category);
     const sub = place.subcategory ? Data.getSubCategory(place.subcategory) : null;
@@ -2858,6 +2957,7 @@ const App = {
             <label class="block text-xs font-medium text-gray-700 mb-1 flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-gray-500"></i>الموقع على الخريطة</label>
             <div style="position:relative;width:100%;height:220px;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
               <div id="editPlaceMap" style="position:absolute;top:0;left:0;right:0;bottom:0;z-index:1;"></div>
+              <div id="editPlaceMapLoading" role="status" aria-live="polite" style="position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:#f9fafb;pointer-events:none;"><div style="text-align:center;color:#64748b;font-size:12px;">جاري تحميل الخريطة...</div></div>
               <input type="hidden" id="editPlaceLat" value="${place.lat || ''}">
               <input type="hidden" id="editPlaceLng" value="${place.lng || ''}">
             </div>
@@ -2884,7 +2984,11 @@ const App = {
     this.initIcons();
     this.initAllCustomSelects();
     this._updateEditImagePreview();
-    setTimeout(() => { if (typeof L !== 'undefined' && place.lat && place.lng) this._initEditMap(place); }, 500);
+    if (this._editMapInitTimeout) clearTimeout(this._editMapInitTimeout);
+    this._editMapInitTimeout = setTimeout(() => {
+      if (document.getElementById('editPlaceMap')?.isConnected && typeof L !== 'undefined') this._initEditMap(place);
+      this._editMapInitTimeout = null;
+    }, 150);
   },
 
   updateEditSubs() {
@@ -2899,23 +3003,24 @@ const App = {
   },
 
   _initEditMap(place) {
-    if (this._editMap) { try { this._editMap.remove(); } catch(e) {} this._editMap = null; }
+    this._destroyMapProperty('_editMap');
     const mapEl = document.getElementById('editPlaceMap');
     if (!mapEl || typeof L === 'undefined') return;
     try {
-      this._editMap = L.map('editPlaceMap', { zoomControl: true, scrollWheelZoom: true, attributionControl: false }).setView([parseFloat(place.lat) || 15.3694, parseFloat(place.lng) || 44.191], place.lat ? 15 : 7);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd' }).addTo(this._editMap);
-      if (place.lat && place.lng) {
-        this._editMarker = L.marker([parseFloat(place.lat), parseFloat(place.lng)], { draggable: true }).addTo(this._editMap);
-        this._editMarker.on('dragend', (e) => { const pos = e.target.getLatLng(); document.getElementById('editPlaceLat').value = pos.lat.toFixed(6); document.getElementById('editPlaceLng').value = pos.lng.toFixed(6); });
+      const coordinates = this._parseMapCoordinates(place.lat, place.lng);
+      this._editMap = this._createInteractiveMap('editPlaceMap', coordinates || [15.3694, 44.191], coordinates ? 16 : 7);
+      this._watchMapTiles(this._editMap, 'editPlaceMapLoading', '_editMap');
+      if (coordinates) {
+        this._editMarker = L.marker(coordinates, { draggable: true }).addTo(this._editMap).bindPopup('موقع النشاط');
+        this._editMarker.on('dragend', (event) => { const pos = event.target.getLatLng(); this._writeMapCoordinates(pos.lat, pos.lng, 'editPlaceLat', 'editPlaceLng'); });
       }
       this._editMap.on('click', (e) => {
-        document.getElementById('editPlaceLat').value = e.latlng.lat.toFixed(6);
-        document.getElementById('editPlaceLng').value = e.latlng.lng.toFixed(6);
-        if (this._editMarker) this._editMarker.setLatLng([e.latlng.lat, e.latlng.lng]);
-        else { this._editMarker = L.marker([e.latlng.lat, e.latlng.lng], { draggable: true }).addTo(this._editMap); }
+        const selectedCoordinates = this._writeMapCoordinates(e.latlng.lat, e.latlng.lng, 'editPlaceLat', 'editPlaceLng');
+        if (!selectedCoordinates) return;
+        if (this._editMarker) this._editMarker.setLatLng(selectedCoordinates);
+        else { this._editMarker = L.marker(selectedCoordinates, { draggable: true }).addTo(this._editMap).bindPopup('موقع النشاط'); }
       });
-      setTimeout(() => this._editMap.invalidateSize(), 300);
+      setTimeout(() => { if (this._editMap && mapEl.isConnected) this._editMap.invalidateSize({ pan: false }); }, 150);
     } catch(e) { console.error('Edit map error:', e); }
   },
 
