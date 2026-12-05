@@ -201,8 +201,8 @@ const App = {
         if (e.key === 'Escape') this.hideSuggestions();
         if (e.key === 'Enter') {
           const active = document.activeElement;
-          if (active && (active.id === 'heroSearch' || active.id === 'headerSearch')) {
-            this.doSearch();
+          if (active && ['heroSearch', 'headerSearch', 'mobileSearchInput', 'searchInput'].includes(active.id)) {
+            this.doSearch(active.id);
           }
         }
       });
@@ -540,6 +540,8 @@ const App = {
     const bar = document.getElementById('mobileSearchBar');
     if (bar) {
       bar.classList.toggle('hidden');
+      const isOpen = !bar.classList.contains('hidden');
+      document.getElementById('mobileSearchToggle')?.setAttribute('aria-expanded', String(isOpen));
       if (!bar.classList.contains('hidden')) {
         const input = document.getElementById('mobileSearchInput');
         if (input) input.focus();
@@ -741,13 +743,13 @@ const App = {
     const favCount = user ? (Data.getFavoritesSync ? Data.getFavoritesSync(user.id).length : 0) : 0;
     return `
     <!-- Mobile Top Header -->
-    <header class="md:hidden bg-white dark:bg-dark-900 shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-dark-700 safe-area-top">
-      <div class="px-3 py-2 flex items-center justify-between gap-2">
-        <a href="#home" class="flex items-center gap-2 shrink-0">
-          <img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="h-7 w-auto" fetchpriority="high">
+    <header class="site-header md:hidden bg-white dark:bg-dark-900 shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-dark-700 safe-area-top">
+      <div class="mobile-header-inner px-3 py-2 flex items-center justify-between gap-2">
+        <a href="#home" class="mobile-brand flex items-center gap-2 shrink-0" aria-label="${isAr ? 'العودة إلى الرئيسية' : 'Go to home'}">
+          <img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="brand-logo mobile-brand-logo" fetchpriority="high">
         </a>
         <div class="flex items-center gap-1">
-          <button onclick="App.toggleMobileSearch()" class="mobile-header-btn">
+          <button onclick="App.toggleMobileSearch()" class="mobile-header-btn" aria-label="${isAr ? 'فتح البحث' : 'Open search'}" aria-controls="mobileSearchBar" aria-expanded="false" id="mobileSearchToggle">
             <i data-lucide="search" class="w-5 h-5"></i>
           </button>
           ${user ? `<a href="#notifications" class="mobile-header-btn relative" id="mobileNotifBell">
@@ -763,25 +765,26 @@ const App = {
           </button>
         </div>
       </div>
-      <div id="mobileSearchBar" class="hidden px-3 pb-2">
-        <div class="relative">
-          <input type="text" id="mobileSearchInput" placeholder="${Data.t('searchPlaceholder')}" class="w-full px-3 py-2 pr-9 rounded-xl border border-gray-200 dark:border-dark-600 dark:bg-dark-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm" oninput="App.onSearchInput(this.value)" autocomplete="off">
-          <i data-lucide="search" class="absolute right-2.5 top-2.5 w-4 h-4 text-gray-400"></i>
-          <div id="headerSearchSuggestions" class="search-suggestions hidden"></div>
+      <div id="mobileSearchBar" class="mobile-search-panel hidden px-3 pb-3">
+        <div class="mobile-search-field relative">
+          <i data-lucide="search" class="mobile-search-icon absolute right-3 top-3 w-4 h-4 text-gray-400"></i>
+          <input type="text" id="mobileSearchInput" placeholder="${Data.t('searchPlaceholder')}" class="w-full py-3 pr-10 pl-12 rounded-xl border border-gray-200 dark:border-dark-600 dark:bg-dark-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm" oninput="App.onSearchInput(this.value, this.id)" autocomplete="off" aria-label="${Data.t('searchPlaceholder')}">
+          <button type="button" onclick="App.doSearch('mobileSearchInput')" class="mobile-search-submit" aria-label="${isAr ? 'تنفيذ البحث' : 'Submit search'}"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+          <div id="mobileSearchSuggestions" class="search-suggestions hidden"></div>
         </div>
       </div>
     </header>
 
     <!-- Desktop Header -->
-    <header class="hidden md:block bg-white dark:bg-dark-900 shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-dark-700">
+    <header class="site-header hidden md:block bg-white dark:bg-dark-900 shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-dark-700">
       <div class="max-w-7xl mx-auto px-4 lg:px-6">
-        <div class="flex items-center justify-between py-3 gap-6">
-          <a href="#home" class="flex items-center gap-3 shrink-0">
+        <div class="site-header-main flex items-center justify-between py-3 gap-6">
+          <a href="#home" class="site-brand flex items-center gap-3 shrink-0" aria-label="${isAr ? 'العودة إلى الرئيسية' : 'Go to home'}">
             <img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="brand-logo brand-logo-header" width="1024" height="559" fetchpriority="high">
           </a>
-          <div class="flex-1 max-w-md">
-            <div class="relative">
-              <input type="text" id="headerSearch" placeholder="${Data.t('searchPlaceholder')}" class="w-full px-4 py-2.5 pr-10 rounded-xl border border-gray-200 dark:border-dark-600 dark:bg-dark-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm" value="${this.searchQuery}" oninput="App.onSearchInput(this.value)" autocomplete="off">
+          <div class="site-header-search flex-1 max-w-xl">
+            <div class="site-header-search-field relative">
+              <input type="text" id="headerSearch" placeholder="${Data.t('searchPlaceholder')}" class="w-full px-4 py-3 pr-11 rounded-xl border border-gray-200 dark:border-dark-600 dark:bg-dark-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm" value="${this.searchQuery}" oninput="App.onSearchInput(this.value, this.id)" autocomplete="off" aria-label="${Data.t('searchPlaceholder')}">
               <i data-lucide="search" class="absolute right-3 top-3 w-4 h-4 text-gray-400"></i>
               <div id="headerSearchSuggestions" class="search-suggestions hidden"></div>
             </div>
@@ -858,15 +861,17 @@ const App = {
     const latestEvents = Events.getActiveSync().slice(0, 4);
 
     return `
-    <section class="hero-section bg-gradient-to-br from-blue-600 via-blue-700 to-blue-900 text-white py-4 md:py-10 relative overflow-hidden">
+    <section class="home-hero hero-section bg-gradient-to-br from-blue-600 via-blue-700 to-blue-900 text-white py-4 md:py-10 relative overflow-hidden">
       <div class="absolute inset-0 opacity-10"><div class="absolute top-10 right-10 w-48 h-48 bg-white rounded-full blur-3xl"></div><div class="absolute bottom-10 left-10 w-64 h-64 bg-yellow-500 rounded-full blur-3xl"></div></div>
       <div class="max-w-7xl mx-auto px-3 md:px-4 text-center relative z-10">
+        <span class="home-hero-kicker">دليلك المحلي لاكتشاف الأعمال والخدمات</span>
         <h2 class="text-lg sm:text-2xl md:text-5xl font-bold mb-1.5 md:mb-3 px-2">الدليل اليمني التجاري</h2>
-        <p class="hidden md:block text-sm md:text-lg text-blue-100 mb-4 max-w-xl mx-auto px-2">الدليل الشامل للأعمال والأماكن في جميع أنحاء اليمن</p>
+        <p class="home-hero-description text-sm md:text-lg text-blue-100 mb-4 max-w-xl mx-auto px-2">اكتشف أماكن موثوقة وخدمات قريبة منك في جميع أنحاء اليمن</p>
         <div class="hero-search-wrap max-w-xl mx-auto relative px-1">
-          <div class="flex bg-white rounded-lg md:rounded-xl shadow-2xl overflow-hidden items-stretch w-full">
-            <input type="text" id="heroSearch" placeholder="ابحث عن مكان، خدمة، أو نشاط..." class="flex-1 min-w-0 px-3 md:px-4 py-2 md:py-3 text-gray-900 placeholder:text-gray-400 focus:outline-none text-xs md:text-sm" oninput="App.onSearchInput(this.value)" autocomplete="off">
-            <button onclick="App.doSearch()" class="shrink-0 bg-yellow-500 hover:bg-yellow-600 text-white px-3 md:px-5 font-semibold transition-colors text-xs md:text-sm flex items-center gap-1"><i data-lucide="search" class="w-3.5 h-3.5 md:w-4 md:h-4"></i>بحث</button>
+          <div class="home-search-field flex bg-white rounded-lg md:rounded-xl shadow-2xl overflow-hidden items-stretch w-full">
+            <i data-lucide="search" class="home-search-icon"></i>
+            <input type="text" id="heroSearch" placeholder="ابحث عن مكان، خدمة، أو نشاط..." class="flex-1 min-w-0 px-3 md:px-4 py-2 md:py-3 text-gray-900 placeholder:text-gray-400 focus:outline-none text-xs md:text-sm" oninput="App.onSearchInput(this.value, this.id)" autocomplete="off" aria-label="ابحث عن مكان أو خدمة">
+            <button onclick="App.doSearch('heroSearch')" class="shrink-0 bg-yellow-500 hover:bg-yellow-600 text-white px-3 md:px-5 font-semibold transition-colors text-xs md:text-sm flex items-center gap-1"><i data-lucide="search" class="w-3.5 h-3.5 md:w-4 md:h-4"></i>بحث</button>
           </div>
           <div id="searchSuggestions" class="search-suggestions hidden"></div>
         </div>
@@ -876,25 +881,25 @@ const App = {
     <!-- Ad: Below Hero -->
     ${Ads.renderPosition('below_hero')}
 
-    <section class="bg-white py-2 md:py-4 border-b">
-      <div class="max-w-7xl mx-auto px-3 md:px-4 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-3 text-center">
-        <a href="#offers" class="hover:bg-gray-50 rounded-lg p-1 transition-colors"><div class="text-base md:text-2xl font-bold text-blue-600">${offersCount}+</div><div class="text-[10px] md:text-xs text-gray-500 flex items-center justify-center gap-0.5"><i data-lucide="tag" class="w-2.5 h-2.5 md:w-3 md:h-3"></i>عروض</div></a>
-        <a href="#events" class="hover:bg-gray-50 rounded-lg p-1 transition-colors"><div class="text-base md:text-2xl font-bold text-blue-600">${eventsCount}+</div><div class="text-[10px] md:text-xs text-gray-500 flex items-center justify-center gap-0.5"><i data-lucide="calendar" class="w-2.5 h-2.5 md:w-3 md:h-3"></i>فعاليات</div></a>
-        <a href="#jobs" class="hover:bg-gray-50 rounded-lg p-1 transition-colors"><div class="text-base md:text-2xl font-bold text-blue-600">${jobsCount}+</div><div class="text-[10px] md:text-xs text-gray-500 flex items-center justify-center gap-0.5"><i data-lucide="briefcase" class="w-2.5 h-2.5 md:w-3 md:h-3"></i>وظائف</div></a>
-        <a href="#pricing" class="hover:bg-gray-50 rounded-lg p-1 transition-colors"><div class="text-base md:text-2xl font-bold text-blue-600">${pricingCount}+</div><div class="text-[10px] md:text-xs text-gray-500 flex items-center justify-center gap-0.5"><i data-lucide="trending-up" class="w-2.5 h-2.5 md:w-3 md:h-3"></i>تسعيرات</div></a>
+    <section class="home-stat-section" aria-label="إحصائيات الدليل">
+      <div class="home-stat-grid max-w-7xl mx-auto px-3 md:px-4 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <a href="#offers" class="home-stat-card home-stat-offers"><span class="home-stat-icon"><i data-lucide="tag"></i></span><span class="home-stat-copy"><strong>${offersCount}</strong><span>عروض متاحة</span></span><i data-lucide="arrow-left" class="home-stat-arrow"></i></a>
+        <a href="#events" class="home-stat-card home-stat-events"><span class="home-stat-icon"><i data-lucide="calendar"></i></span><span class="home-stat-copy"><strong>${eventsCount}</strong><span>فعاليات</span></span><i data-lucide="arrow-left" class="home-stat-arrow"></i></a>
+        <a href="#jobs" class="home-stat-card home-stat-jobs"><span class="home-stat-icon"><i data-lucide="briefcase"></i></span><span class="home-stat-copy"><strong>${jobsCount}</strong><span>فرص عمل</span></span><i data-lucide="arrow-left" class="home-stat-arrow"></i></a>
+        <a href="#pricing" class="home-stat-card home-stat-pricing"><span class="home-stat-icon"><i data-lucide="trending-up"></i></span><span class="home-stat-copy"><strong>${pricingCount}</strong><span>قوائم أسعار</span></span><i data-lucide="arrow-left" class="home-stat-arrow"></i></a>
       </div>
     </section>
 
     <section class="py-4 md:py-10">
       <div class="max-w-7xl mx-auto px-3">
-        <h3 class="text-sm md:text-lg font-bold text-gray-900 mb-2 md:mb-4 flex items-center gap-2"><i data-lucide="grid-3x3" class="w-4 h-4 md:w-5 md:h-5 text-blue-600"></i>الأقسام الرئيسية</h3>
-        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-1.5 md:gap-3">
+        <div class="home-section-heading mb-3 md:mb-5"><div><span class="home-section-eyebrow">تصفّح حسب المجال</span><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4 md:w-5 md:h-5 text-blue-600"></i>الأقسام الرئيسية</h3></div><span class="home-section-note">اختر المجال للوصول إلى المنشآت</span></div>
+        <div class="home-category-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 md:gap-3">
           ${Data.getActiveCategories().map(c => {
             const count = places.filter(p => p.category === c.id).length;
-            return `<a href="#category/${c.id}" class="bg-white rounded-xl p-2 md:p-3 text-center hover:shadow-md transition-all cursor-pointer border border-gray-100 active-scale">
-              <div class="flex justify-center mb-1.5">${IB(c.icon, c.color, 'icon-lg')}</div>
-              <div class="text-[11px] md:text-xs font-medium text-gray-700 leading-tight">${c.name}</div>
-              <div class="text-[10px] text-gray-400 mt-0.5">${count} مكان</div>
+            return `<a href="#category/${c.id}" class="home-category-card active-scale" style="--category-accent:${c.color}">
+              <span class="home-category-icon">${IB(c.icon, c.color, 'icon-lg')}</span>
+              <span class="home-category-copy"><span class="home-category-name">${c.name}</span><span class="home-category-meta">${count} ${count === 1 ? 'منشأة' : 'منشآت'}</span></span>
+              <span class="home-category-arrow"><i data-lucide="arrow-left"></i></span>
             </a>`;
           }).join('')}
         </div>
@@ -2183,8 +2188,9 @@ const App = {
   },
 
   // ====== ACTIONS ======
-  doSearch() {
-    const input = document.getElementById('heroSearch') || document.getElementById('searchInput');
+  doSearch(inputId) {
+    const activeInput = inputId ? document.getElementById(inputId) : null;
+    const input = activeInput || document.getElementById('searchInput') || document.getElementById('heroSearch') || document.getElementById('headerSearch') || document.getElementById('mobileSearchInput');
     this.searchQuery = input ? input.value : '';
     this.selectedCategory = document.getElementById('searchCat')?.value || null;
     this.selectedCity = document.getElementById('searchCity')?.value || null;
@@ -2195,11 +2201,16 @@ const App = {
   },
 
   // معالج إدخال البحث (بحث فوري)
-  onSearchInput(value) {
+  onSearchInput(value, inputId) {
     const suggestions = Data.quickSearch(value);
-    const heroBox = document.getElementById('searchSuggestions');
-    const headerBox = document.getElementById('headerSearchSuggestions');
-    const boxes = [heroBox, headerBox].filter(Boolean);
+    const suggestionBoxIds = {
+      heroSearch: 'searchSuggestions',
+      headerSearch: 'headerSearchSuggestions',
+      mobileSearchInput: 'mobileSearchSuggestions',
+      searchInput: 'searchSuggestions'
+    };
+    const box = document.getElementById(suggestionBoxIds[inputId] || 'searchSuggestions');
+    const boxes = box ? [box] : [];
 
     boxes.forEach(box => {
       if (!value || value.trim().length < 2 || suggestions.length === 0) {
@@ -2245,10 +2256,9 @@ const App = {
 
   // إخفاء الاقتراحات
   hideSuggestions() {
-    const boxes = ['searchSuggestions', 'headerSearchSuggestions'];
-    boxes.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+    document.querySelectorAll('.search-suggestions').forEach(el => {
+      el.classList.add('hidden');
+      el.innerHTML = '';
     });
   },
   async doLogin() {
