@@ -19,9 +19,15 @@ assert.match(appSource, /searchParams\.has\('q'\)/, 'clean search pages read the
 assert.match(appSource, /_normalizeRouteLinks\(app\)/, 'rendered internal links use clean paths');
 assert.match(appSource, /addEventListener\('popstate'/, 'browser back and forward are handled');
 assert.doesNotMatch(appSource, /Path-to-hash redirect/, 'clean detail paths are not redirected back to hashes');
-const showPlaceSource = appSource.slice(appSource.indexOf('  showPlace(pid) {'), appSource.indexOf('  showEditPlace('));
-assert.ok((showPlaceSource.match(/this\.getCurrentRoute\(\)/g) || []).length >= 3,
-  'direct place loading checks the current clean route before rendering success or failure');
+const showPlaceSource = appSource.slice(appSource.indexOf('  showPlace(pid) {'), appSource.indexOf('  showItemDetail(id, type) {'));
+assert.match(showPlaceSource, /this\.getCurrentRoute\(\)/,
+  'direct place loading checks the current clean route before rendering success');
+assert.match(showPlaceSource, /this\._showPlaceLoadError\(pid\)/,
+  'missing or failed direct place reads render a recoverable error state');
+assert.match(showPlaceSource, /setTimeout\(\(\) => resolve\(null\), 10000\)/,
+  'direct place reads have a bounded wait and cannot leave a permanent spinner');
+assert.doesNotMatch(showPlaceSource, /Data\.preloadAll\(/,
+  'direct place loading never performs an unrelated full database preload');
 assert.doesNotMatch(showPlaceSource, /location\.hash\.slice\(1\) \|\| 'home'/,
   'clean place routes do not get mistaken for home while asynchronous place data loads');
 assert.equal((appSource.match(/src="\/assets\/branding\/logo-transparent\.png"/g) || []).length, 2,

@@ -1206,6 +1206,25 @@ const App = {
   },
 
   // ====== PLACE DETAILS ======
+  _showPlaceLoadError(pid) {
+    const currentRoute = this.getCurrentRoute();
+    if (currentRoute.split('?')[0].split('/')[1] !== pid) return;
+    const app = document.getElementById('app');
+    if (!app) return;
+    app.innerHTML = `<div class="min-h-screen bg-gray-50">${this.renderHeader(Auth.currentUser)}
+      <section class="py-12 text-center">
+        <div class="max-w-md mx-auto">
+          <i data-lucide="alert-circle" class="w-12 h-12 text-red-400 mx-auto mb-3"></i>
+          <h3 class="text-lg font-bold text-gray-700 mb-2">تعذر تحميل النشاط</h3>
+          <p class="text-gray-500 text-sm mb-4">قد يكون النشاط غير متاح أو تعذر الاتصال. تحقق من اتصالك ثم أعد المحاولة.</p>
+          <button id="retryPlaceLoad" class="inline-block bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">إعادة المحاولة</button>
+          <a href="/" class="inline-block border border-gray-200 bg-white text-gray-700 px-4 py-2 rounded-lg text-sm mr-2">العودة للرئيسية</a>
+        </div>
+      </section>${this.renderFooter()}${this.renderBottomNav(Auth.currentUser)}</div>`;
+    this.initIcons();
+    document.getElementById('retryPlaceLoad')?.addEventListener('click', () => this.showPlace(pid));
+  },
+
   showPlace(pid) {
     if (this._mapInitTimeout) { clearTimeout(this._mapInitTimeout); this._mapInitTimeout = null; }
     if (this._leafletRetryTimeout) { clearTimeout(this._leafletRetryTimeout); this._leafletRetryTimeout = null; }
@@ -1230,8 +1249,12 @@ const App = {
         </section>
       ${this.renderFooter()}${this.renderBottomNav(Auth.currentUser)}</div>`;
       this.initIcons();
-      // Try loading the single place directly first (fast path)
-      Data.getPlace(pid).then(async (directPlace) => {
+      // Load only this public record. Bound the wait so offline/missing records
+      // never leave a permanent spinner or trigger unrelated full-data reads.
+      Promise.race([
+        Data.getPlace(pid),
+        new Promise((resolve) => setTimeout(() => resolve(null), 10000))
+      ]).then((directPlace) => {
         if (directPlace) {
           // Place found directly — add to cache and render
           if (!Data._placesCache) Data._placesCache = [];
@@ -1245,36 +1268,9 @@ const App = {
             this.showPlace(pid);
           }
         } else {
-          // Place not found — try full preload as fallback
-          if (!this._preloadPromise) {
-            this._preloadPromise = Data.preloadAll();
-          }
-          this._preloadPromise.then(() => {
-            this._preloadPromise = null;
-            const currentRoute = this.getCurrentRoute();
-            if (currentRoute.split('?')[0].split('/')[1] === pid) {
-              this.showPlace(pid);
-            }
-          }).catch(() => {
-            this._preloadPromise = null;
-            // Don't redirect — show error instead
-            const currentRoute = this.getCurrentRoute();
-            if (currentRoute.split('?')[0].split('/')[1] === pid) {
-              const app = document.getElementById('app');
-              app.innerHTML = `<div class="min-h-screen bg-gray-50">${this.renderHeader(Auth.currentUser)}
-                <section class="py-12 text-center">
-                  <div class="max-w-md mx-auto">
-                    <i data-lucide="alert-circle" class="w-12 h-12 text-red-400 mx-auto mb-3"></i>
-                    <h3 class="text-lg font-bold text-gray-700 mb-2">تعذر تحميل النشاط</h3>
-                    <p class="text-gray-500 text-sm mb-4">تحقق من اتصالك بالإنترنت وحاول مرة أخرى</p>
-                    <a href="#home" class="inline-block bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">العودة للرئيسية</a>
-                  </div>
-                </section>${this.renderFooter()}${this.renderBottomNav(Auth.currentUser)}</div>`;
-              this.initIcons();
-            }
-          });
+          this._showPlaceLoadError(pid);
         }
-      });
+      }).catch(() => this._showPlaceLoadError(pid));
       return;
     }
     // Save scroll position of previous view
