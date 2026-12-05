@@ -19,6 +19,11 @@ assert.match(appSource, /searchParams\.has\('q'\)/, 'clean search pages read the
 assert.match(appSource, /_normalizeRouteLinks\(app\)/, 'rendered internal links use clean paths');
 assert.match(appSource, /addEventListener\('popstate'/, 'browser back and forward are handled');
 assert.doesNotMatch(appSource, /Path-to-hash redirect/, 'clean detail paths are not redirected back to hashes');
+const showPlaceSource = appSource.slice(appSource.indexOf('  showPlace(pid) {'), appSource.indexOf('  showEditPlace('));
+assert.ok((showPlaceSource.match(/this\.getCurrentRoute\(\)/g) || []).length >= 3,
+  'direct place loading checks the current clean route before rendering success or failure');
+assert.doesNotMatch(showPlaceSource, /location\.hash\.slice\(1\) \|\| 'home'/,
+  'clean place routes do not get mistaken for home while asynchronous place data loads');
 assert.equal((appSource.match(/src="\/assets\/branding\/logo-transparent\.png"/g) || []).length, 2,
   'mobile and desktop headers use a root-relative logo URL on nested clean routes');
 assert.doesNotMatch(appSource, /src="assets\/branding\/logo-transparent\.png/, 'header logo never resolves relative to a nested route');
@@ -37,7 +42,7 @@ assert.ok(stampSource.includes('(?:json|png|jpe?g|svg|ico|webp)'), 'static non-c
 
 assert.equal(firebase.hosting.cleanUrls, true, 'Firebase Hosting serves clean static page URLs');
 const rewriteSources = new Set(firebase.hosting.rewrites.map((rewrite) => rewrite.source));
-for (const route of ['/place/**', '/category/**', '/subcategory/**', '/home', '/search', '/offers', '/jobs', '/events', '/pricing', '/login', '/signup', '/profile', '/favorites', '/notifications', '/myplaces', '/myads', '/add']) {
+for (const route of ['/place/**', '/category/**', '/subcategory/**', '/home', '/categories', '/search', '/offers', '/jobs', '/events', '/pricing', '/login', '/signup', '/profile', '/favorites', '/notifications', '/myplaces', '/myads', '/add']) {
   assert.ok(rewriteSources.has(route), `Firebase rewrite exists for ${route}`);
 }
 for (const route of ['/admin', '/admin.html']) {

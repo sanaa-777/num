@@ -2,7 +2,7 @@
 // Service Worker - دليل اليمن PWA (Versioned)
 // =============================================
 
-const BUILD_VERSION = '20261205204410';
+const BUILD_VERSION = '20261205213053';
 const CACHE_PREFIX = 'dalil-yemen-static-';
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_VERSION}`;
 const OFFLINE_FALLBACK = '/index.html';
@@ -10,17 +10,17 @@ const APP_SHELL = [
   OFFLINE_FALLBACK,
   '/admin.html',
   '/manifest.json',
-  `/app/styles.css?v=20261205204410`,
+  `/app/styles.css?v=20261205213053`,
   `/app/build-meta.js`,
-  `/app/version-manager.js?v=20261205204410`,
-  `/app/error-tracker.js?v=20261205204410`,
-  `/app/data-firestore.js?v=20261205204410`,
-  `/app/image-storage.js?v=20261205204410`,
-  `/app/auth-firestore.js?v=20261205204410`,
-  `/app/admin-firestore.js?v=20261205204410`,
-  `/app/ads-firestore.js?v=20261205204410`,
-  `/app/lucide-local.js?v=20261205204410`,
-  `/app/app.js?v=20261205204410`
+  `/app/version-manager.js?v=20261205213053`,
+  `/app/error-tracker.js?v=20261205213053`,
+  `/app/data-firestore.js?v=20261205213053`,
+  `/app/image-storage.js?v=20261205213053`,
+  `/app/auth-firestore.js?v=20261205213053`,
+  `/app/admin-firestore.js?v=20261205213053`,
+  `/app/ads-firestore.js?v=20261205213053`,
+  `/app/lucide-local.js?v=20261205213053`,
+  `/app/app.js?v=20261205213053`
 ];
 
 self.addEventListener('install', (event) => {

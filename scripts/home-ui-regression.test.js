@@ -26,6 +26,18 @@ assert.match(app, /class="home-category-card active-scale"/,
   'home categories must remain interactive anchors');
 assert.match(app, /home-category-icon[\s\S]*?IB\(c\.icon, c\.color, 'icon-lg'\)/,
   'category cards must continue using the existing SVG icon helper');
+assert.match(app, /homepageCategories[\s\S]*?\.filter\(item => item\.count > 0\)[\s\S]*?\.sort\([\s\S]*?\.slice\(0, 4\)/,
+  'the homepage prioritizes up to four active categories that contain approved listings');
+assert.match(app, /href="#categories" class="directory-browse-all"/,
+  'the homepage keeps a clear route to the complete category directory');
+assert.match(app, /render_categories\(\)[\s\S]*?categoryDirectorySearch[\s\S]*?filterCategoryDirectory\(query\)/,
+  'the complete category directory includes a live search across categories and their subcategories');
+assert.match(app, /href="#subcategory\/\$\{encodeURIComponent\(category\.id\)\}\/\$\{encodeURIComponent\(sub\.id\)\}"/,
+  'the category directory links each existing subcategory to its established detail route');
+assert.match(app, /sortCategoryPlaces\(sortBy[\s\S]*?placeViews[\s\S]*?placeRating/,
+  'listing sort controls operate on existing local rating and view attributes');
+assert.match(app, /filterCategoryPlaces\(query\)[\s\S]*?card\.dataset\.placeSearch/,
+  'category search filters rendered listing cards without additional Firestore writes');
 assert.match(styles, /\.mobile-search-field \.search-suggestions\s*\{[\s\S]*?position:\s*absolute\s*!important;[\s\S]*?top:\s*calc\(100% \+ 8px\)/,
   'mobile suggestions must open below, not over, the submit control');
 assert.match(styles, /\.home-category-icon svg,[\s\S]*?stroke-width:\s*var\(--directory-icon-stroke\)/,

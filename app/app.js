@@ -22,7 +22,7 @@ const App = {
 
   _isKnownRoute(route) {
     return /^(place|offer|job|event|category|subcategory|city|editplace)\/.+/.test(route) ||
-      /^(home|search|offers|jobs|events|pricing|login|signup|profile|favorites|notifications|myplaces|myads|add)$/.test(route);
+      /^(home|categories|search|offers|jobs|events|pricing|login|signup|profile|favorites|notifications|myplaces|myads|add)$/.test(route);
   },
 
   getCurrentRoute() {
@@ -403,6 +403,7 @@ const App = {
     try {
       const app = document.getElementById('app');
       const user = Auth.currentUser;
+      if (this.currentView !== 'place' && document.getElementById('placeGalleryViewer')) this.closeGalleryViewer();
       const bg = this.C('bg-gray-50', 'bg-dark-950');
       // Skip rendering main content for detail views (they set innerHTML directly)
       const isDetail = ['place', 'offer', 'job', 'event'].includes(this.currentView);
@@ -840,6 +841,7 @@ const App = {
           <a href="#jobs" class="desktop-nav-link ${this.currentView === 'jobs' ? 'active' : ''}"><i data-lucide="briefcase" class="w-3.5 h-3.5"></i>${isAr ? 'الوظائف' : 'Jobs'}</a>
           <a href="#events" class="desktop-nav-link ${this.currentView === 'events' ? 'active' : ''}"><i data-lucide="calendar" class="w-3.5 h-3.5"></i>${isAr ? 'الفعاليات' : 'Events'}</a>
           <a href="#pricing" class="desktop-nav-link ${this.currentView === 'pricing' ? 'active' : ''}"><i data-lucide="trending-up" class="w-3.5 h-3.5"></i>${isAr ? 'التسعيرات' : 'Pricing'}</a>
+          <a href="#categories" class="desktop-nav-link ${this.currentView === 'categories' ? 'active' : ''}"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>${isAr ? 'الأقسام' : 'Categories'}</a>
           <a href="#search" class="desktop-nav-link ${this.currentView === 'search' ? 'active' : ''}"><i data-lucide="search" class="w-3.5 h-3.5"></i>${isAr ? 'البحث' : 'Search'}</a>
         </nav>
       </div>
@@ -859,6 +861,13 @@ const App = {
     const latestOffers = Offers.getActiveSync().slice(0, 4);
     const latestJobs = Jobs.getActiveSync().slice(0, 4);
     const latestEvents = Events.getActiveSync().slice(0, 4);
+    const homepageCategories = Data.getActiveCategories().map((category, order) => ({
+      category,
+      order,
+      count: places.filter(place => place.category === category.id).length
+    })).filter(item => item.count > 0)
+      .sort((a, b) => b.count - a.count || a.order - b.order)
+      .slice(0, 4);
 
     return `
     <section class="home-hero hero-section bg-gradient-to-br from-blue-600 via-blue-700 to-blue-900 text-white py-4 md:py-10 relative overflow-hidden">
@@ -893,9 +902,8 @@ const App = {
     <section class="py-4 md:py-10">
       <div class="max-w-7xl mx-auto px-3">
         <div class="home-section-heading mb-3 md:mb-5"><div><span class="home-section-eyebrow">تصفّح حسب المجال</span><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4 md:w-5 md:h-5 text-blue-600"></i>الأقسام الرئيسية</h3></div><span class="home-section-note">اختر المجال للوصول إلى المنشآت</span></div>
-        <div class="home-category-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 md:gap-3">
-          ${Data.getActiveCategories().map(c => {
-            const count = places.filter(p => p.category === c.id).length;
+        <div class="home-category-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 md:gap-3">
+          ${homepageCategories.map(({ category: c, count }) => {
             return `<a href="#category/${c.id}" class="home-category-card active-scale" style="--category-accent:${c.color}">
               <span class="home-category-icon">${IB(c.icon, c.color, 'icon-lg')}</span>
               <span class="home-category-copy"><span class="home-category-name">${c.name}</span><span class="home-category-meta">${count} ${count === 1 ? 'منشأة' : 'منشآت'}</span></span>
@@ -903,6 +911,7 @@ const App = {
             </a>`;
           }).join('')}
         </div>
+        <div class="mt-3 flex justify-center md:justify-start"><a href="#categories" class="directory-browse-all"><span>تصفح جميع الأقسام</span><i data-lucide="arrow-left" class="w-4 h-4"></i></a></div>
       </div>
     </section>
 
@@ -967,8 +976,9 @@ const App = {
     const imageUrls = this.getPlaceImageUrls(p);
     const firstImage = imageUrls[0] || '';
     const hasImages = Boolean(firstImage);
+    const placeSearchText = [p.name, p.description, p.address, p.area, p.district, city?.name, cat?.name, sub?.name].filter(Boolean).join(' ');
     return `
-    <div class="bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition-all cursor-pointer active-scale" onclick="location.hash='place/${p.id}'">
+    <div class="directory-place-card bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition-all cursor-pointer active-scale" data-place-search="${App.h(placeSearchText)}" data-place-city="${App.h(p.city || '')}" data-place-name="${App.h(p.name || '')}" data-place-rating="${Number(p.rating || 0)}" data-place-views="${Number(p.views || 0)}" onclick="location.hash='place/${p.id}'">
       <div class="h-28 md:h-36 relative flex items-center justify-center" style="background:linear-gradient(135deg, ${catColor}20, ${catColor}40)">
         ${hasImages ? `<div data-place-image-fallback class="absolute inset-0 flex items-center justify-center" style="color:${catColor};opacity:0.3">${cat ? I(cat.icon, 'w-16 h-16 md:w-20 md:h-20') : I('map-pin', 'w-16 h-16')}</div><img src="${App.h(this._cloudinaryJpegFallback(firstImage) || firstImage)}" data-original-src="${App.h(firstImage)}" alt="${App.h(p.name)}" class="absolute inset-0 w-full h-full object-cover" loading="lazy" onerror="App.handlePlaceCardImageError(this)">` : `<div style="color:${catColor};opacity:0.3">${cat ? I(cat.icon, 'w-16 h-16 md:w-20 md:h-20') : I('map-pin', 'w-16 h-16')}</div>`}
         ${p.verified ? `<div class="absolute top-2 right-2 bg-green-500 text-white px-2 py-0.5 rounded text-[10px] font-medium flex items-center gap-0.5"><i data-lucide="check-circle" class="w-3 h-3"></i>موثّق</div>` : ''}
@@ -988,6 +998,80 @@ const App = {
         </div>
       </div>
     </div>`;
+  },
+
+  // ====== COMPLETE CATEGORY DIRECTORY ======
+  render_categories() {
+    const places = Data.getApprovedPlacesSync();
+    const categories = Data.getActiveCategories().map(category => ({
+      category,
+      count: places.filter(place => place.category === category.id).length
+    }));
+    return `<section class="py-6 md:py-10 directory-categories-page">
+      <div class="max-w-7xl mx-auto px-3 md:px-4">
+        <div class="flex items-center gap-2 text-xs text-gray-500 mb-4"><a href="#home" class="text-blue-600 hover:underline">الرئيسية</a><i data-lucide="chevron-left" class="w-3 h-3"></i><span class="text-gray-700 font-medium">جميع الأقسام</span></div>
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-5">
+          <div><span class="home-section-eyebrow">استكشف الدليل</span><h2 class="text-xl md:text-3xl font-bold text-gray-900">جميع الأقسام</h2><p class="text-sm text-gray-500 mt-1">تصفّح المجالات وفروعها، أو ابحث باسم القسم.</p></div>
+          <label class="directory-search relative w-full md:max-w-sm"><i data-lucide="search" class="w-4 h-4 text-gray-400 absolute right-3 top-3.5"></i><input id="categoryDirectorySearch" type="search" class="w-full" placeholder="ابحث عن قسم أو فرع..." oninput="App.filterCategoryDirectory(this.value)" aria-label="ابحث عن قسم أو فرع"></label>
+        </div>
+        <p id="categoryDirectoryCount" class="text-xs text-gray-500 mb-3">${categories.length} قسم رئيسي</p>
+        <div id="categoryDirectoryGrid" class="directory-category-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+          ${categories.map(({ category, count }) => `<article class="directory-category-panel" data-category-search="${this.h([category.name, ...(category.subs || []).map(sub => sub.name)].join(' '))}">
+            <a href="#category/${encodeURIComponent(category.id)}" class="directory-category-heading">
+              <span class="directory-category-icon" style="--category-accent:${this.h(category.color || '#2563eb')}">${IB(category.icon, category.color, 'icon-lg')}</span>
+              <span class="min-w-0 flex-1"><strong>${this.h(category.name)}</strong><span>${count} ${count === 1 ? 'منشأة' : 'منشآت'} · ${(category.subs || []).length} فرع</span></span>
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </a>
+            ${(category.subs || []).length ? `<details class="directory-subcategory-details"><summary><span>تصفح الفروع</span><span>${(category.subs || []).length}</span><i data-lucide="chevron-down" class="w-4 h-4"></i></summary><div class="directory-subcategory-list">${category.subs.map(sub => {
+              const subCount = places.filter(place => place.subcategory === sub.id).length;
+              return `<a href="#subcategory/${encodeURIComponent(category.id)}/${encodeURIComponent(sub.id)}"><span>${this.h(sub.name)}</span><small>${subCount}</small></a>`;
+            }).join('')}</div></details>` : '<p class="directory-empty-subcategories">لا توجد فروع مسجلة لهذا القسم بعد</p>'}
+          </article>`).join('')}
+        </div>
+        <p id="categoryDirectoryEmpty" class="hidden text-center py-10 text-gray-500">لا توجد أقسام تطابق البحث.</p>
+      </div>
+    </section>`;
+  },
+
+  filterCategoryDirectory(query) {
+    const normalized = String(query || '').trim().toLocaleLowerCase();
+    const cards = [...document.querySelectorAll('#categoryDirectoryGrid [data-category-search]')];
+    let visible = 0;
+    cards.forEach(card => {
+      const categoryMatches = !normalized || (card.querySelector('.directory-category-heading strong')?.textContent || '').toLocaleLowerCase().includes(normalized);
+      const branches = [...card.querySelectorAll('.directory-subcategory-list a')];
+      let branchMatches = false;
+      branches.forEach(branch => {
+        const matches = !normalized || categoryMatches || branch.textContent.toLocaleLowerCase().includes(normalized);
+        branch.hidden = !matches;
+        branchMatches = branchMatches || (normalized && matches);
+      });
+      const details = card.querySelector('.directory-subcategory-details');
+      if (details) details.open = Boolean(normalized && !categoryMatches && branchMatches);
+      const match = categoryMatches || branchMatches;
+      card.hidden = !match;
+      if (match) visible += 1;
+    });
+    const count = document.getElementById('categoryDirectoryCount');
+    const empty = document.getElementById('categoryDirectoryEmpty');
+    if (count) count.textContent = `${visible} من ${cards.length} قسم`;
+    if (empty) empty.classList.toggle('hidden', visible > 0);
+  },
+
+  filterCategoryPlaces(query) {
+    const normalized = String(query || '').trim().toLocaleLowerCase();
+    const cards = document.querySelectorAll('.directory-place-card[data-place-search]');
+    let visible = 0;
+    cards.forEach(card => {
+      const match = (!normalized || card.dataset.placeSearch.toLocaleLowerCase().includes(normalized)) &&
+        (!this.selectedCity || card.dataset.placeCity === String(this.selectedCity));
+      card.hidden = !match;
+      if (match) visible += 1;
+    });
+    const count = document.getElementById('directoryPlaceResultCount');
+    if (count) count.textContent = `${visible} منشأة`;
+    const empty = document.getElementById('directoryPlaceEmpty');
+    if (empty) empty.classList.toggle('hidden', visible > 0);
   },
 
   // ====== CATEGORY PAGE ======
@@ -1023,16 +1107,17 @@ const App = {
             }).join('')}
           </div>
         </div>
-        <h3 class="text-xs font-bold text-gray-700 mb-3 flex items-center gap-1.5"><i data-lucide="map-pin" class="w-4 h-4 text-blue-600"></i>جميع الأماكن (${places.length})</h3>
+        <h3 class="text-xs font-bold text-gray-700 mb-3 flex items-center gap-1.5"><i data-lucide="map-pin" class="w-4 h-4 text-blue-600"></i>المنشآت</h3>
         <div class="mb-4">
+          <label class="directory-search relative block mb-3"><i data-lucide="search" class="w-4 h-4 text-gray-400 absolute right-3 top-3.5"></i><input type="search" class="w-full" placeholder="ابحث باسم المنشأة أو العنوان..." oninput="App.filterCategoryPlaces(this.value)" aria-label="ابحث في منشآت القسم"></label>
           <div class="custom-select-wrapper" style="max-width:280px;">
-            <select id="catCityFilter" onchange="App.filterCity(this.value)" style="position:absolute;opacity:0;pointer-events:none;">
+            <select id="catCityFilter" onchange="App.filterCity(this.value);App.filterCategoryPlaces(document.querySelector('.directory-search input')?.value || '')" style="position:absolute;opacity:0;pointer-events:none;">
               <option value="">جميع المدن</option>
               ${Data.cities.map(c => { const count = places.filter(p => p.city === c.id).length; if (!count) return ''; return `<option value="${c.id}" ${this.selectedCity===c.id?'selected':''}>${c.name} (${count})</option>`; }).join('')}
             </select>
           </div>
         </div>
-        ${places.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${places.filter(p => !this.selectedCity || p.city === this.selectedCity).map(p => this.renderPlaceCard(p)).join('')}</div>` : '<div class="text-center py-8 text-gray-400 bg-white rounded-xl border border-gray-100 text-sm">لا توجد أماكن بعد</div>'}
+        ${places.length ? `<div class="directory-results-tools"><p id="directoryPlaceResultCount" class="text-xs text-gray-500">${places.filter(p => !this.selectedCity || p.city === this.selectedCity).length} منشأة</p><label class="directory-sort-label">ترتيب <select class="directory-sort" onchange="App.sortCategoryPlaces(this.value)" aria-label="ترتيب المنشآت"><option value="rating">الأعلى تقييماً</option><option value="views">الأكثر مشاهدة</option><option value="name">الاسم</option></select></label></div><div class="directory-place-results grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${places.filter(p => !this.selectedCity || p.city === this.selectedCity).map(p => this.renderPlaceCard(p)).join('')}</div><p id="directoryPlaceEmpty" class="hidden text-center py-8 text-gray-500">لا توجد منشآت تطابق عوامل البحث.</p>` : '<div class="text-center py-8 text-gray-400 bg-white rounded-xl border border-gray-100 text-sm">لا توجد أماكن بعد</div>'}
       </div>
     </section>`;
   },
@@ -1061,19 +1146,38 @@ const App = {
           </div>
         </div>
         <div class="mb-4">
+          <label class="directory-search relative block mb-3"><i data-lucide="search" class="w-4 h-4 text-gray-400 absolute right-3 top-3.5"></i><input type="search" class="w-full" placeholder="ابحث باسم المنشأة أو العنوان..." oninput="App.filterCategoryPlaces(this.value)" aria-label="ابحث في الفرع"></label>
           <div class="custom-select-wrapper" style="max-width:280px;">
-            <select id="subCityFilter" onchange="App.filterCity(this.value)" style="position:absolute;opacity:0;pointer-events:none;">
+            <select id="subCityFilter" onchange="App.filterCity(this.value);App.filterCategoryPlaces(document.querySelector('.directory-search input')?.value || '')" style="position:absolute;opacity:0;pointer-events:none;">
               <option value="">جميع المدن</option>
               ${Data.cities.map(c => { const count = places.filter(p => p.city === c.id).length; if (!count) return ''; return `<option value="${c.id}" ${this.selectedCity===c.id?'selected':''}>${c.name} (${count})</option>`; }).join('')}
             </select>
           </div>
         </div>
-        ${places.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${places.filter(p => !this.selectedCity || p.city === this.selectedCity).map(p => this.renderPlaceCard(p)).join('')}</div>` : '<div class="text-center py-8 text-gray-400 bg-white rounded-xl border border-gray-100 text-sm">لا توجد أماكن</div>'}
+        ${places.length ? `<div class="directory-results-tools"><p id="directoryPlaceResultCount" class="text-xs text-gray-500">${places.filter(p => !this.selectedCity || p.city === this.selectedCity).length} منشأة</p><label class="directory-sort-label">ترتيب <select class="directory-sort" onchange="App.sortCategoryPlaces(this.value)" aria-label="ترتيب المنشآت"><option value="rating">الأعلى تقييماً</option><option value="views">الأكثر مشاهدة</option><option value="name">الاسم</option></select></label></div><div class="directory-place-results grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${places.filter(p => !this.selectedCity || p.city === this.selectedCity).map(p => this.renderPlaceCard(p)).join('')}</div><p id="directoryPlaceEmpty" class="hidden text-center py-8 text-gray-500">لا توجد منشآت تطابق عوامل البحث.</p>` : '<div class="text-center py-8 text-gray-400 bg-white rounded-xl border border-gray-100 text-sm">لا توجد أماكن</div>'}
       </div>
     </section>`;
   },
 
   filterCity(id) { this.selectedCity = id || null; this.render(); },
+  scrollToPlaceMap() {
+    const map = document.getElementById('placeDetailMap');
+    if (!map) {
+      this.showToast('لا تتوفر إحداثيات محفوظة لهذا النشاط', 'info');
+      return;
+    }
+    map.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
+  sortCategoryPlaces(sortBy = 'rating') {
+    const grid = document.querySelector('.directory-place-results');
+    if (!grid) return;
+    const cards = [...grid.children];
+    cards.sort((a, b) => {
+      if (sortBy === 'name') return (a.dataset.placeName || '').localeCompare(b.dataset.placeName || '', 'ar');
+      const key = sortBy === 'views' ? 'placeViews' : 'placeRating';
+      return Number(b.dataset[key] || 0) - Number(a.dataset[key] || 0);
+    }).forEach(card => grid.appendChild(card));
+  },
 
   // ====== SEARCH ======
   render_search() {
@@ -1136,8 +1240,8 @@ const App = {
             Data._placesCache.push(directPlace);
           }
           // Check if we're still on this page
-          const curHash = location.hash.slice(1) || 'home';
-          if (curHash.split('/')[1] === pid) {
+          const currentRoute = this.getCurrentRoute();
+          if (currentRoute.split('?')[0].split('/')[1] === pid) {
             this.showPlace(pid);
           }
         } else {
@@ -1147,15 +1251,15 @@ const App = {
           }
           this._preloadPromise.then(() => {
             this._preloadPromise = null;
-            const curHash = location.hash.slice(1) || 'home';
-            if (curHash.split('/')[1] === pid) {
+            const currentRoute = this.getCurrentRoute();
+            if (currentRoute.split('?')[0].split('/')[1] === pid) {
               this.showPlace(pid);
             }
           }).catch(() => {
             this._preloadPromise = null;
             // Don't redirect — show error instead
-            const curHash = location.hash.slice(1) || 'home';
-            if (curHash.split('/')[1] === pid) {
+            const currentRoute = this.getCurrentRoute();
+            if (currentRoute.split('?')[0].split('/')[1] === pid) {
               const app = document.getElementById('app');
               app.innerHTML = `<div class="min-h-screen bg-gray-50">${this.renderHeader(Auth.currentUser)}
                 <section class="py-12 text-center">
@@ -1187,6 +1291,7 @@ const App = {
     const isOwner = Auth.currentUser && place.owner === Auth.currentUser.id;
     const catColor = cat ? cat.color : '#3b82f6';
     const placeImages = this.getPlaceImageUrls(place);
+    const hasDetailMap = Boolean(this._parseMapCoordinates(place.lat, place.lng));
 
     const app = document.getElementById('app');
     app.innerHTML = `<div class="min-h-screen bg-gray-50 place-detail-page">${this.renderHeader(Auth.currentUser)}
@@ -1201,15 +1306,16 @@ const App = {
           <div class="h-40 md:h-56 relative place-detail-gallery" style="background:linear-gradient(135deg, ${catColor}20, ${catColor}40)">
             ${placeImages.length > 0 ? `
               <div id="placeGallery" class="relative w-full h-full">
-                <img src="${App.h(this._cloudinaryJpegFallback(placeImages[0]) || placeImages[0])}" alt="${App.h(place.name)}" class="w-full h-full object-contain bg-gray-50" id="placeGalleryImg" data-gallery-index="0" data-gallery-request="0" loading="eager" decoding="async" fetchpriority="high" onerror="App.handlePlaceGalleryImageError(this)">
+                <img src="${App.h(this._cloudinaryJpegFallback(placeImages[0]) || placeImages[0])}" alt="${App.h(place.name)}" class="w-full h-full object-cover cursor-zoom-in" id="placeGalleryImg" data-gallery-index="0" data-gallery-request="0" loading="eager" decoding="async" fetchpriority="high" onclick="App.openGalleryViewer()" onerror="App.handlePlaceGalleryImageError(this)" aria-label="فتح صورة النشاط بالحجم الكامل">
                 <div id="placeGalleryFallback" class="hidden absolute inset-0 flex-col items-center justify-center gap-2 bg-gray-50 text-gray-400" role="status" aria-live="polite"><i data-lucide="image-off" class="w-10 h-10"></i><span class="text-xs">تعذر تحميل الصورة</span></div>
+                <button type="button" onclick="App.openGalleryViewer()" class="gallery-expand-button" aria-label="عرض الصورة بملء الشاشة"><i data-lucide="maximize-2" class="w-4 h-4"></i></button>
                 ${placeImages.length > 1 ? `
-                  <button onclick="App.galleryPrev()" class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors z-10"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-                  <button onclick="App.galleryNext()" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors z-10"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                  <button type="button" onclick="App.galleryPrev()" aria-label="الصورة السابقة" class="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-10"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                  <button type="button" onclick="App.galleryNext()" aria-label="الصورة التالية" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-10"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
                   <div class="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
-                    ${placeImages.map((_, i) => `<button onclick="App.galleryGoTo(${i})" class="w-2 h-2 rounded-full ${i === 0 ? 'bg-white' : 'bg-white/50'}" data-gallery-dot="${i}"></button>`).join('')}
+                    ${placeImages.map((_, i) => `<button type="button" onclick="App.galleryGoTo(${i})" aria-label="عرض الصورة ${i + 1}" aria-current="${i === 0 ? 'true' : 'false'}" class="w-2.5 h-2.5 rounded-full ${i === 0 ? 'bg-white' : 'bg-white/50'}" data-gallery-dot="${i}"></button>`).join('')}
                   </div>
-                  <div class="absolute top-3 left-3 bg-black/50 text-white text-[11px] px-2 py-0.5 rounded-full z-10"><span id="galleryCounter">1</span>/${placeImages.length}</div>
+                  <div class="absolute bottom-3 right-3 bg-black/55 text-white text-xs px-2.5 py-1 rounded-full z-10"><span id="galleryCounter">1</span> / ${placeImages.length}</div>
                 ` : ''}
               </div>
             ` : `
@@ -1243,7 +1349,7 @@ const App = {
               ${place.phone ? `<a href="tel:${place.phone}" class="bg-green-500 text-white py-2.5 rounded-lg text-center font-semibold hover:bg-green-600 text-xs flex items-center justify-center gap-1.5"><i data-lucide="phone" class="w-4 h-4"></i>اتصال</a>` : ''}
               ${place.whatsapp ? `<a href="https://wa.me/${App._sanitizeWhatsApp(place.whatsapp)}" target="_blank" class="bg-green-600 text-white py-2.5 rounded-lg text-center font-semibold hover:bg-green-700 text-xs flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i>واتساب</a>` : ''}
               ${place.email ? `<a href="mailto:${place.email}" class="bg-blue-500 text-white py-2.5 rounded-lg text-center font-semibold hover:bg-blue-600 text-xs flex items-center justify-center gap-1.5"><i data-lucide="mail" class="w-4 h-4"></i>إيميل</a>` : ''}
-              ${place.address ? `<button onclick="window.open('https://maps.google.com/?q=${encodeURIComponent(place.address)}','_blank')" class="bg-gray-100 text-gray-700 py-2.5 rounded-lg text-center font-semibold hover:bg-gray-200 text-xs flex items-center justify-center gap-1.5"><i data-lucide="map" class="w-4 h-4"></i>خريطة</button>` : ''}
+              ${(place.address || hasDetailMap) ? `<button onclick="${hasDetailMap ? 'App.scrollToPlaceMap()' : `window.open('https://maps.google.com/?q=${encodeURIComponent(place.address)}','_blank')`}" class="bg-gray-100 text-gray-700 py-2.5 rounded-lg text-center font-semibold hover:bg-gray-200 text-xs flex items-center justify-center gap-1.5"><i data-lucide="map" class="w-4 h-4"></i>${hasDetailMap ? 'عرض الخريطة' : 'خريطة'}</button>` : ''}
               <button onclick="App.sharePlace('${place.id}')" class="bg-blue-600 text-white py-2.5 rounded-lg text-center font-semibold hover:bg-blue-700 text-xs flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-4 h-4"></i>مشاركة</button>
               <button onclick="App.copyPlaceLink('${place.id}')" class="bg-gray-100 text-gray-700 py-2.5 rounded-lg text-center font-semibold hover:bg-gray-200 text-xs flex items-center justify-center gap-1.5"><i data-lucide="copy" class="w-4 h-4"></i>نسخ الرابط</button>
             </div>
@@ -2416,6 +2522,77 @@ const App = {
       img.dataset.galleryRequest = String(this._galleryRequestSequence);
       img.dataset.galleryRecoveryAttempted = 'false';
     }
+    const gallery = document.getElementById('placeGallery');
+    if (gallery && !gallery.dataset.swipeBound) {
+      gallery.dataset.swipeBound = 'true';
+      let startX = 0;
+      let startY = 0;
+      gallery.addEventListener('pointerdown', event => {
+        if (event.target.closest('button') || event.pointerType === 'mouse') return;
+        startX = event.clientX;
+        startY = event.clientY;
+      }, { passive: true });
+      gallery.addEventListener('pointerup', event => {
+        if (event.target.closest('button') || event.pointerType === 'mouse' || !this._galleryImages.length) return;
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        this._gallerySwipeConsumed = true;
+        setTimeout(() => { this._gallerySwipeConsumed = false; }, 350);
+        if (dx < 0) this.galleryNext(); else this.galleryPrev();
+      }, { passive: true });
+    }
+  },
+  _gallerySwipeConsumed: false,
+  _galleryModalZoom: 1,
+  _galleryModalPan: { x: 0, y: 0 },
+  openGalleryViewer() {
+    if (!this._galleryImages.length || this._gallerySwipeConsumed) return;
+    this.closeGalleryViewer();
+    this._galleryModalZoom = 1;
+    this._galleryModalPan = { x: 0, y: 0 };
+    const viewer = document.createElement('div');
+    viewer.id = 'placeGalleryViewer';
+    viewer.className = 'place-gallery-viewer';
+    viewer.setAttribute('role', 'dialog');
+    viewer.setAttribute('aria-modal', 'true');
+    viewer.setAttribute('aria-label', 'عرض صور النشاط');
+    viewer.innerHTML = `<div class="gallery-viewer-backdrop" onclick="App.closeGalleryViewer()"></div>
+      <div class="gallery-viewer-content" tabindex="-1">
+        <button type="button" class="gallery-viewer-close" onclick="App.closeGalleryViewer()" aria-label="إغلاق"><i data-lucide="x"></i></button>
+        ${this._galleryImages.length > 1 ? `<button type="button" class="gallery-viewer-nav gallery-viewer-prev" onclick="App.galleryPrev()" aria-label="الصورة السابقة"><i data-lucide="chevron-right"></i></button><button type="button" class="gallery-viewer-nav gallery-viewer-next" onclick="App.galleryNext()" aria-label="الصورة التالية"><i data-lucide="chevron-left"></i></button>` : ''}
+        <div class="gallery-viewer-stage"><img id="galleryViewerImg" src="${this.h(this._galleryImages[this._galleryIndex])}" alt="صورة النشاط" draggable="false"></div>
+        <div class="gallery-viewer-toolbar"><button type="button" onclick="App.galleryZoom(-0.25)" aria-label="تصغير الصورة"><i data-lucide="minus"></i></button><span id="galleryViewerZoom" aria-live="polite">100%</span><button type="button" onclick="App.galleryZoom(0.25)" aria-label="تكبير الصورة"><i data-lucide="plus"></i></button>${this._galleryImages.length > 1 ? `<span class="gallery-viewer-counter" id="galleryViewerCounter">${this._galleryIndex + 1} / ${this._galleryImages.length}</span>` : ''}</div>
+      </div>`;
+    document.body.appendChild(viewer);
+    this.initIcons(viewer);
+    const keyHandler = event => {
+      if (!document.getElementById('placeGalleryViewer')) return;
+      if (event.key === 'Escape') this.closeGalleryViewer();
+      else if (event.key === 'ArrowRight') this.galleryNext();
+      else if (event.key === 'ArrowLeft') this.galleryPrev();
+      else if (event.key === '+' || event.key === '=') this.galleryZoom(0.25);
+      else if (event.key === '-') this.galleryZoom(-0.25);
+    };
+    this._galleryViewerKeyHandler = keyHandler;
+    document.addEventListener('keydown', keyHandler);
+    document.body.classList.add('gallery-viewer-open');
+    viewer.querySelector('.gallery-viewer-close')?.focus();
+  },
+  closeGalleryViewer() {
+    document.getElementById('placeGalleryViewer')?.remove();
+    if (this._galleryViewerKeyHandler) document.removeEventListener('keydown', this._galleryViewerKeyHandler);
+    this._galleryViewerKeyHandler = null;
+    document.body.classList.remove('gallery-viewer-open');
+  },
+  galleryZoom(delta) {
+    const img = document.getElementById('galleryViewerImg');
+    if (!img) return;
+    this._galleryModalZoom = Math.max(1, Math.min(4, this._galleryModalZoom + delta));
+    if (this._galleryModalZoom === 1) this._galleryModalPan = { x: 0, y: 0 };
+    img.style.transform = `translate(${this._galleryModalPan.x}px, ${this._galleryModalPan.y}px) scale(${this._galleryModalZoom})`;
+    const label = document.getElementById('galleryViewerZoom');
+    if (label) label.textContent = `${Math.round(this._galleryModalZoom * 100)}%`;
   },
   async handlePlaceGalleryImageError(img) {
     if (!img || !img.isConnected) return;
@@ -2498,7 +2675,19 @@ const App = {
     if (counter) counter.textContent = index + 1;
     document.querySelectorAll('[data-gallery-dot]').forEach((dot, i) => {
       dot.className = `w-2 h-2 rounded-full ${i === index ? 'bg-white' : 'bg-white/50'}`;
+      dot.setAttribute('aria-current', i === index ? 'true' : 'false');
     });
+    const viewerImg = document.getElementById('galleryViewerImg');
+    if (viewerImg) {
+      this._galleryModalZoom = 1;
+      this._galleryModalPan = { x: 0, y: 0 };
+      viewerImg.src = this._cloudinaryJpegFallback(this._galleryImages[index]) || this._galleryImages[index];
+      viewerImg.style.transform = 'none';
+      const viewerCounter = document.getElementById('galleryViewerCounter');
+      const zoomLabel = document.getElementById('galleryViewerZoom');
+      if (viewerCounter) viewerCounter.textContent = `${index + 1} / ${this._galleryImages.length}`;
+      if (zoomLabel) zoomLabel.textContent = '100%';
+    }
   },
   galleryNext() { if (!this._galleryImages.length) return; this.galleryGoTo((this._galleryIndex + 1) % this._galleryImages.length); },
   galleryPrev() { if (!this._galleryImages.length) return; this.galleryGoTo((this._galleryIndex - 1 + this._galleryImages.length) % this._galleryImages.length); },

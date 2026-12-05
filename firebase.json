@@ -30,6 +30,7 @@
       { "source": "/city/**", "destination": "/index.html" },
       { "source": "/editplace/**", "destination": "/index.html" },
       { "source": "/home", "destination": "/index.html" },
+      { "source": "/categories", "destination": "/index.html" },
       { "source": "/search", "destination": "/index.html" },
       { "source": "/offers", "destination": "/index.html" },
       { "source": "/jobs", "destination": "/index.html" },

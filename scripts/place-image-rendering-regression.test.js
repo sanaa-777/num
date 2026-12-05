@@ -56,7 +56,13 @@ const galleryEnd = appSource.indexOf('${place.verified', galleryStart);
 assert.notEqual(galleryStart, -1, 'place details gallery exists');
 assert.notEqual(galleryEnd, -1, 'gallery template has a bounded end');
 const gallery = appSource.slice(galleryStart, galleryEnd);
-assert.match(gallery, /object-contain/, 'gallery preserves the full image aspect ratio');
+assert.match(gallery, /object-cover/, 'the primary gallery fills its frame with a consistent crop');
+assert.match(appSource, /gallery-viewer-stage[\s\S]*galleryZoom\(/,
+  'the full-screen viewer preserves access to the original image and manual zoom controls');
+assert.match(appSource, /gallery\.addEventListener\('pointerup'[\s\S]*this\.galleryNext\(\)/,
+  'the gallery supports manual touch swipes without autoplay');
+assert.match(appSource, /aria-label="الصورة السابقة"[\s\S]*aria-label="الصورة التالية"/,
+  'manual gallery navigation controls have accessible labels');
 assert.match(gallery, /_cloudinaryJpegFallback\(placeImages\[0\]\)/,
   'the first Cloudinary image is requested as JPEG for broad browser compatibility');
 assert.match(gallery, /onerror="App\.handlePlaceGalleryImageError\(this\)"/,
@@ -66,6 +72,8 @@ assert.doesNotMatch(gallery, /onerror="this\.style\.display='none'"/,
   'gallery errors are not silently hidden');
 assert.match(appSource, /img\.src = this\._cloudinaryJpegFallback\(this\._galleryImages\[index\]\) \|\| this\._galleryImages\[index\];/,
   'manual gallery navigation uses the same compatible Cloudinary image URL');
+assert.match(fs.readFileSync('app/styles.css', 'utf8'), /gallery-viewer-stage img[\s\S]*object-fit:\s*contain/,
+  'the full-screen viewer displays portrait, landscape, and square images without cropping');
 
 const recoveryMatch = appSource.match(/async handlePlaceGalleryImageError\(img\)\s*\{([\s\S]*?)\n  \},\n  galleryGoTo/);
 assert.ok(recoveryMatch, 'gallery error recovery exists');
