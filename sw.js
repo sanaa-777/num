@@ -2,7 +2,7 @@
 // Service Worker - دليل اليمن PWA (Versioned)
 // =============================================
 
-const BUILD_VERSION = '20261204011222';
+const BUILD_VERSION = '20261205201834';
 const CACHE_PREFIX = 'dalil-yemen-static-';
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_VERSION}`;
 const OFFLINE_FALLBACK = '/index.html';
@@ -10,17 +10,17 @@ const APP_SHELL = [
   OFFLINE_FALLBACK,
   '/admin.html',
   '/manifest.json',
-  `/app/styles.css?v=20261204011222`,
+  `/app/styles.css?v=20261205201834`,
   `/app/build-meta.js`,
-  `/app/version-manager.js?v=20261204011222`,
-  `/app/error-tracker.js?v=20261204011222`,
-  `/app/data-firestore.js?v=20261204011222`,
-  `/app/image-storage.js?v=20261204011222`,
-  `/app/auth-firestore.js?v=20261204011222`,
-  `/app/admin-firestore.js?v=20261204011222`,
-  `/app/ads-firestore.js?v=20261204011222`,
-  `/app/lucide-local.js?v=20261204011222`,
-  `/app/app.js?v=20261204011222`
+  `/app/version-manager.js?v=20261205201834`,
+  `/app/error-tracker.js?v=20261205201834`,
+  `/app/data-firestore.js?v=20261205201834`,
+  `/app/image-storage.js?v=20261205201834`,
+  `/app/auth-firestore.js?v=20261205201834`,
+  `/app/admin-firestore.js?v=20261205201834`,
+  `/app/ads-firestore.js?v=20261205201834`,
+  `/app/lucide-local.js?v=20261205201834`,
+  `/app/app.js?v=20261205201834`
 ];
 
 self.addEventListener('install', (event) => {
@@ -105,7 +105,7 @@ self.addEventListener('fetch', (event) => {
     const host = url.hostname;
     // Let OpenStreetMap tile images load natively. Opaque cross-origin image
     // responses cannot be safely handled by the generic cache/network fallback.
-    if (host === 'tile.openstreetmap.org' || host.endsWith('.tile.openstreetmap.org')) return;
+    if (host === 'tile.openstreetmap.org' || host.endsWith('.tile.openstreetmap.org') || host === 'tile.openstreetmap.de') return;
     // Google Identity helper and profile avatars must load natively; the generic
     // SW fallback can fail third-party script/image requests without a cache hit.
     if (host === 'apis.google.com' || host === 'googleusercontent.com' ||

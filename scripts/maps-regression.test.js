@@ -28,14 +28,23 @@ const mainPolicy = hosting.hosting.headers.find(entry => entry.source === '**')
   .headers.find(header => header.key === 'Content-Security-Policy').value;
 const imgSrc = mainPolicy.split(';').find(directive => directive.trim().startsWith('img-src'));
 assert.match(imgSrc, /https:\/\/tile\.openstreetmap\.org/, 'CSP allows the exact OSM tile host');
-assert.match(serviceWorkerSource, /host === 'tile\.openstreetmap\.org' \|\| host\.endsWith\('\.tile\.openstreetmap\.org'\)\) return;/,
+assert.match(imgSrc, /https:\/\/tile\.openstreetmap\.de/, 'CSP allows the automatic OSM fallback tile host');
+assert.match(serviceWorkerSource, /host === 'tile\.openstreetmap\.org' \|\| host\.endsWith\('\.tile\.openstreetmap\.org'\) \|\| host === 'tile\.openstreetmap\.de'\) return;/,
   'service worker leaves OSM tile requests to the browser instead of intercepting opaque image responses');
+assert.match(serviceWorkerSource, /host === 'tile\.openstreetmap\.de'/,
+  'service worker leaves fallback OSM tile requests to the browser');
 assert.doesNotMatch(appSource, /basemaps\.cartocdn\.com|cartoraster|openfreemap/i,
   'app no longer requests a map source that is blocked or too slow in measured tests');
 
 const mapFactory = methodBody('_createInteractiveMap');
 assert.match(mapFactory, /https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png/,
   'all map screens use the same live OSM raster tile endpoint');
+assert.match(mapFactory, /https:\/\/tile\.openstreetmap\.de\/\{z\}\/\{x\}\/\{y\}\.png/,
+  'all map screens configure an alternative OSM raster tile source');
+assert.match(methodBody('_watchMapTiles'), /_dalilTileSourceIndex < map\._dalilTileSources\.length - 1/,
+  'maps switch automatically to the alternative source when no tile arrives');
+assert.match(methodBody('retryMapTiles'), /layer\.setUrl\(map\._dalilTileSources\[map\._dalilTileSourceIndex\]\)/,
+  'manual retry alternates between the available map tile sources');
 assert.match(mapFactory, /OpenStreetMap contributors/, 'visible OSM attribution is configured');
 assert.match(mapFactory, /attributionControl:\s*true/, 'map attribution control is enabled');
 assert.match(mapFactory, /scrollWheelZoom:\s*true/, 'desktop wheel zoom is enabled');

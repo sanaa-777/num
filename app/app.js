@@ -2544,7 +2544,12 @@ const App = {
   _createInteractiveMap(containerId, center, zoom) {
     const map = L.map(containerId, { zoomControl: true, scrollWheelZoom: true, attributionControl: true, keyboard: true });
     map.setView(center, zoom);
-    map._dalilTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    map._dalilTileSources = [
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      'https://tile.openstreetmap.de/{z}/{x}/{y}.png'
+    ];
+    map._dalilTileSourceIndex = 0;
+    map._dalilTileLayer = L.tileLayer(map._dalilTileSources[0], {
       maxZoom: 19,
       keepBuffer: 1,
       updateWhenIdle: true,
@@ -2558,6 +2563,7 @@ const App = {
     if (!map) return;
     if (map._dalilTileWatchdog) clearTimeout(map._dalilTileWatchdog);
     if (map._dalilTileLayer && map._dalilTileSuccessHandler) map._dalilTileLayer.off('tileload', map._dalilTileSuccessHandler);
+    if (map._dalilTileLayer && map._dalilTileErrorHandler) map._dalilTileLayer.off('tileerror', map._dalilTileErrorHandler);
     try { map.off(); map.remove(); } catch (e) { console.warn('Map cleanup failed:', e); }
     this[property] = null;
   },
@@ -2568,6 +2574,7 @@ const App = {
     map._dalilStatusElementId = statusElementId;
     if (map._dalilTileWatchdog) clearTimeout(map._dalilTileWatchdog);
     if (map._dalilTileSuccessHandler) layer.off('tileload', map._dalilTileSuccessHandler);
+    if (map._dalilTileErrorHandler) layer.off('tileerror', map._dalilTileErrorHandler);
     map._dalilMapTilesLoaded = false;
     map._dalilTileSuccessHandler = () => {
       map._dalilMapTilesLoaded = true;
@@ -2575,15 +2582,24 @@ const App = {
       const status = document.getElementById(statusElementId);
       if (status) { status.style.display = 'none'; status.style.pointerEvents = 'none'; }
     };
+    map._dalilTileErrorHandler = () => { map._dalilTileErrors = (map._dalilTileErrors || 0) + 1; };
     layer.once('tileload', map._dalilTileSuccessHandler);
+    layer.on('tileerror', map._dalilTileErrorHandler);
     map._dalilTileWatchdog = setTimeout(() => {
       if (map._dalilMapTilesLoaded || !map._container?.isConnected) return;
+      if (map._dalilTileSourceIndex < map._dalilTileSources.length - 1) {
+        map._dalilTileSourceIndex += 1;
+        map._dalilTileErrors = 0;
+        layer.setUrl(map._dalilTileSources[map._dalilTileSourceIndex]);
+        this._watchMapTiles(map, statusElementId, mapProperty);
+        return;
+      }
       const status = document.getElementById(statusElementId);
       if (!status) return;
       status.style.display = 'flex';
       status.style.pointerEvents = 'auto';
-      status.innerHTML = `<div style="max-width:260px;text-align:center;padding:14px;color:#475569;font-size:12px;background:rgba(255,255,255,.96);border-radius:12px;box-shadow:0 2px 12px #0002;"><p style="margin:0 0 8px;">تأخر تحميل بلاطات الخريطة. تحقق من اتصال الإنترنت وحاول مجدداً.</p><button type="button" onclick="App.retryMapTiles('${mapProperty}')" style="padding:7px 12px;border-radius:8px;background:#2563eb;color:white;font-weight:600;">إعادة المحاولة</button></div>`;
-    }, 12000);
+      status.innerHTML = `<div style="max-width:260px;text-align:center;padding:14px;color:#475569;font-size:12px;background:rgba(255,255,255,.96);border-radius:12px;box-shadow:0 2px 12px #0002;"><p style="margin:0 0 8px;">تعذر الوصول إلى خوادم الخرائط. تحقق من اتصال الإنترنت أو جرّب مجدداً.</p><button type="button" onclick="App.retryMapTiles('${mapProperty}')" style="padding:7px 12px;border-radius:8px;background:#2563eb;color:white;font-weight:600;">إعادة المحاولة</button></div>`;
+    }, 8000);
   },
 
   retryMapTiles(mapProperty) {
@@ -2598,8 +2614,10 @@ const App = {
       status.style.display = 'flex';
       status.style.pointerEvents = 'none';
     }
+    map._dalilMapTilesLoaded = false;
+    map._dalilTileSourceIndex = map._dalilTileSourceIndex === 0 ? 1 : 0;
     this._watchMapTiles(map, statusElementId, mapProperty);
-    layer.redraw();
+    layer.setUrl(map._dalilTileSources[map._dalilTileSourceIndex]);
   },
   
   initPlaceMap() {
