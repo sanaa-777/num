@@ -1694,23 +1694,28 @@ const App = {
   // ====== LOGIN ======
   render_login() {
     return `
-    <section class="py-10 md:py-16">
-      <div class="max-w-md mx-auto px-3">
-        <div class="bg-white rounded-xl p-6 md:p-8 border border-gray-100 shadow-sm">
-          <div class="text-center mb-5"><i data-lucide="log-in" class="w-10 h-10 text-blue-600 mx-auto mb-2"></i><h3 class="text-xl font-bold">تسجيل الدخول</h3></div>
-          <div id="loginError" class="hidden bg-red-50 text-red-600 p-2.5 rounded-lg mb-3 text-xs flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4"></i><span></span></div>
-          <div class="space-y-3">
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">البريد الإلكتروني</label><input type="email" id="loginEmail" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm" placeholder="example@gmail.com"></div>
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">كلمة المرور</label><input type="password" id="loginPassword" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm" placeholder="••••••••"></div>
-            <div class="text-left -mt-1"><button onclick="App.doResetPassword()" class="text-xs text-blue-600 hover:text-blue-700">نسيت كلمة المرور؟</button></div>
-            <div id="resetSuccess" class="hidden bg-green-50 text-green-600 p-2.5 rounded-lg text-xs flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4"></i><span></span></div>
-            <button onclick="App.doLogin()" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold hover:bg-blue-700 text-sm flex items-center justify-center gap-2"><i data-lucide="log-in" class="w-4 h-4"></i>دخول</button>
-            <div class="relative my-3"><div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div><div class="relative flex justify-center"><span class="bg-white px-3 text-xs text-gray-400">أو</span></div></div>
-            <button id="googleLoginBtn" onclick="App.doGoogleLogin()" class="w-full bg-white border-2 border-gray-200 text-gray-700 py-2.5 rounded-lg font-bold hover:bg-gray-50 flex items-center justify-center gap-2 text-sm">
-              <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-              المتابعة باستخدام Google
+    <section class="account-auth-page" aria-labelledby="loginHeading">
+      <div class="account-auth-layout">
+        <aside class="account-auth-aside">
+          <div class="account-auth-brand"><span class="account-auth-mark"><i data-lucide="store"></i></span><span>الدليل اليمني التجاري</span></div>
+          <div class="account-auth-aside-copy"><span class="account-auth-kicker">حسابك في مكان واحد</span><h2>اكتشف، تواصل، وكن أقرب إلى أعمال اليمن.</h2><p>سجّل الدخول لإدارة أنشطتك ومتابعة ما يهمك بسهولة.</p></div>
+          <div class="account-auth-aside-foot"><i data-lucide="shield-check"></i><span>تجربة آمنة ومباشرة</span></div>
+        </aside>
+        <div class="account-auth-card">
+          <div class="account-auth-heading"><span class="account-auth-heading-icon"><i data-lucide="log-in"></i></span><div><h1 id="loginHeading">مرحباً بعودتك</h1><p>سجّل الدخول لمتابعة حسابك</p></div></div>
+          <div id="loginError" class="account-form-error hidden" role="alert"><i data-lucide="circle-alert"></i><span></span></div>
+          <div class="account-form-fields">
+            <label class="account-field"><span>البريد الإلكتروني</span><span class="account-input-frame"><i data-lucide="mail" aria-hidden="true"></i><input type="email" id="loginEmail" dir="ltr" autocomplete="email" placeholder="example@gmail.com"></span></label>
+            <label class="account-field"><span>كلمة المرور</span><span class="account-input-frame"><i data-lucide="lock-keyhole" aria-hidden="true"></i><input type="password" id="loginPassword" dir="ltr" autocomplete="current-password" placeholder="أدخل كلمة المرور"></span></label>
+            <div class="account-forgot-row"><button type="button" onclick="App.doResetPassword()">نسيت كلمة المرور؟</button></div>
+            <div id="resetSuccess" class="account-form-success hidden" role="status"><i data-lucide="circle-check"></i><span></span></div>
+            <button type="button" onclick="App.doLogin()" class="account-submit"><i data-lucide="log-in"></i><span>تسجيل الدخول</span></button>
+            <div class="account-divider"><span>أو تابع باستخدام</span></div>
+            <button type="button" id="googleLoginBtn" onclick="App.doGoogleLogin()" class="account-google-button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              <span>المتابعة باستخدام Google</span>
             </button>
-            <p class="text-center text-xs text-gray-500">ليس لديك حساب؟ <a href="#signup" class="text-blue-600 font-semibold">سجّل الآن</a></p>
+            <p class="account-auth-switch">ليس لديك حساب؟ <a href="#signup">أنشئ حساباً جديداً</a></p>
           </div>
         </div>
       </div>
@@ -1720,23 +1725,28 @@ const App = {
   // ====== SIGNUP ======
   render_signup() {
     return `
-    <section class="py-10 md:py-16">
-      <div class="max-w-md mx-auto px-3">
-        <div class="bg-white rounded-xl p-6 md:p-8 border border-gray-100 shadow-sm">
-          <div class="text-center mb-5"><i data-lucide="user-plus" class="w-10 h-10 text-blue-600 mx-auto mb-2"></i><h3 class="text-xl font-bold">إنشاء حساب جديد</h3></div>
-          <div id="signupError" class="hidden bg-red-50 text-red-600 p-2.5 rounded-lg mb-3 text-xs flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4"></i><span></span></div>
-          <div class="space-y-3">
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">الاسم الكامل *</label><input type="text" id="signupName" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm" placeholder="محمد أحمد"></div>
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">البريد الإلكتروني *</label><input type="email" id="signupEmail" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm" placeholder="example@gmail.com"></div>
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">رقم الهاتف</label><input type="tel" id="signupPhone" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm" placeholder="777123456"></div>
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">كلمة المرور *</label><input type="password" id="signupPassword" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm" placeholder="6 أحرف على الأقل"></div>
-            <button onclick="App.doSignup()" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold hover:bg-blue-700 text-sm flex items-center justify-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i>إنشاء الحساب</button>
-            <div class="relative my-3"><div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div><div class="relative flex justify-center"><span class="bg-white px-3 text-xs text-gray-400">أو</span></div></div>
-            <button id="googleSignupBtn" onclick="App.doGoogleLogin()" class="w-full bg-white border-2 border-gray-200 text-gray-700 py-2.5 rounded-lg font-bold hover:bg-gray-50 flex items-center justify-center gap-2 text-sm">
-              <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-              المتابعة باستخدام Google
+    <section class="account-auth-page account-auth-page--signup" aria-labelledby="signupHeading">
+      <div class="account-auth-layout">
+        <aside class="account-auth-aside">
+          <div class="account-auth-brand"><span class="account-auth-mark"><i data-lucide="store"></i></span><span>الدليل اليمني التجاري</span></div>
+          <div class="account-auth-aside-copy"><span class="account-auth-kicker">خطوة واحدة للانضمام</span><h2>أنشئ حسابك وابدأ رحلتك مع الدليل.</h2><p>احفظ الأماكن التي تهمك، وأدر نشاطك التجاري من حساب واحد.</p></div>
+          <div class="account-auth-aside-foot"><i data-lucide="badge-check"></i><span>بياناتك محفوظة ضمن حسابك</span></div>
+        </aside>
+        <div class="account-auth-card">
+          <div class="account-auth-heading"><span class="account-auth-heading-icon"><i data-lucide="user-round-plus"></i></span><div><h1 id="signupHeading">إنشاء حساب جديد</h1><p>أدخل بياناتك الأساسية للبدء</p></div></div>
+          <div id="signupError" class="account-form-error hidden" role="alert"><i data-lucide="circle-alert"></i><span></span></div>
+          <div class="account-form-fields">
+            <label class="account-field"><span>الاسم الكامل <b>*</b></span><span class="account-input-frame"><i data-lucide="user-round" aria-hidden="true"></i><input type="text" id="signupName" autocomplete="name" placeholder="محمد"></span></label>
+            <label class="account-field"><span>البريد الإلكتروني <b>*</b></span><span class="account-input-frame"><i data-lucide="mail" aria-hidden="true"></i><input type="email" id="signupEmail" dir="ltr" autocomplete="email" placeholder="example@gmail.com"></span></label>
+            <label class="account-field"><span>رقم الهاتف</span><span class="account-input-frame"><i data-lucide="phone" aria-hidden="true"></i><input type="tel" id="signupPhone" dir="ltr" inputmode="tel" autocomplete="tel-national" value="77" placeholder="77"></span><small id="signupPhoneHint">ابدأ بـ 77 ثم أكمل بقية الرقم</small></label>
+            <label class="account-field"><span>كلمة المرور <b>*</b></span><span class="account-input-frame"><i data-lucide="lock-keyhole" aria-hidden="true"></i><input type="password" id="signupPassword" dir="ltr" autocomplete="new-password" placeholder="6 أحرف على الأقل"></span></label>
+            <button type="button" onclick="App.doSignup()" class="account-submit"><i data-lucide="user-round-plus"></i><span>إنشاء الحساب</span></button>
+            <div class="account-divider"><span>أو تابع باستخدام</span></div>
+            <button type="button" id="googleSignupBtn" onclick="App.doGoogleLogin()" class="account-google-button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38a6.6 6.6 0 0 1 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              <span>المتابعة باستخدام Google</span>
             </button>
-            <p class="text-center text-xs text-gray-500">لديك حساب؟ <a href="#login" class="text-blue-600 font-semibold">سجّل دخول</a></p>
+            <p class="account-auth-switch">لديك حساب بالفعل؟ <a href="#login">سجّل الدخول</a></p>
           </div>
         </div>
       </div>
@@ -1748,60 +1758,47 @@ const App = {
     if (!Auth.currentUser) return this.render_login();
     const u = Auth.currentUser;
     const myPlaces = Data.getPlacesSync().filter(p => p.owner === u.id);
-    const unreadNotifs = 0; // Will be loaded async
-    return `<section class="py-6 md:py-8"><div class="max-w-2xl mx-auto px-3">
-      <!-- Quick Actions Grid -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-        <a href="#myplaces" class="bg-white rounded-xl p-3 border border-gray-100 text-center hover:shadow-md transition-all">
-          <i data-lucide="building-2" class="w-6 h-6 text-blue-600 mx-auto mb-1"></i>
-          <div class="text-xs font-medium text-gray-700">مواقعي</div>
-          <div class="text-[11px] text-gray-400">${myPlaces.length} نشاط</div>
-        </a>
-        <a href="#favorites" class="bg-white rounded-xl p-3 border border-gray-100 text-center hover:shadow-md transition-all">
-          <i data-lucide="heart" class="w-6 h-6 text-red-500 mx-auto mb-1"></i>
-          <div class="text-xs font-medium text-gray-700">المفضلة</div>
-        </a>
-        <a href="#notifications" class="bg-white rounded-xl p-3 border border-gray-100 text-center hover:shadow-md transition-all">
-          <i data-lucide="bell" class="w-6 h-6 text-yellow-500 mx-auto mb-1"></i>
-          <div class="text-xs font-medium text-gray-700">الإشعارات</div>
-        </a>
-        <button onclick="Auth.logout();location.hash='home'" class="bg-white rounded-xl p-3 border border-gray-100 text-center hover:shadow-md transition-all hover:bg-red-50">
-          <i data-lucide="log-out" class="w-6 h-6 text-red-500 mx-auto mb-1"></i>
-          <div class="text-xs font-medium text-gray-700">تسجيل الخروج</div>
-        </button>
-      </div>
-      <!-- Profile Card -->
-      <div class="bg-white rounded-xl overflow-hidden border border-gray-100">
-        <div class="h-32 bg-gradient-to-r from-blue-500 to-blue-700 relative">
-          ${u.coverImage ? `<img src="${u.coverImage}" class="w-full h-full object-cover" alt="">` : ''}
-          <label class="absolute bottom-2 right-2 bg-white/80 hover:bg-white text-gray-700 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer flex items-center gap-1">
-            <i data-lucide="camera" class="w-3.5 h-3.5"></i>تغيير الغلاف
-            <input type="file" accept="image/*" onchange="Auth.uploadCover(this.files[0]).then(()=>App.render())" class="hidden">
-          </label>
+    const status = u.verified
+      ? '<span class="profile-status profile-status--verified"><i data-lucide="badge-check"></i>حساب موثّق</span>'
+      : u.active
+        ? '<span class="profile-status profile-status--active"><i data-lucide="circle-check"></i>حساب مفعّل</span>'
+        : '<span class="profile-status"><i data-lucide="clock-3"></i>بانتظار التفعيل</span>';
+    const avatar = u.avatar
+      ? `<img src="${App.h(u.avatar)}" class="profile-avatar-image" alt="الصورة الشخصية لـ ${App.h(u.name || 'المستخدم')}" loading="eager">`
+      : '<span class="profile-avatar-fallback"><i data-lucide="user-round"></i></span>';
+    return `<section class="account-profile-page"><div class="account-profile-layout">
+      <article class="account-profile-card">
+        <div class="profile-cover">
+          ${u.coverImage ? `<img src="${App.h(u.coverImage)}" class="profile-cover-image" alt="صورة غلاف ${App.h(u.name || 'المستخدم')}" loading="eager">` : '<div class="profile-cover-art" aria-hidden="true"><span></span><span></span><span></span></div>'}
+          <div class="profile-cover-shade"></div>
+          <label class="profile-cover-upload" title="تغيير صورة الغلاف"><i data-lucide="camera"></i><span>تغيير الغلاف</span><input type="file" accept="image/*" aria-label="اختر صورة الغلاف" onchange="Auth.uploadCover(this.files[0]).then(()=>App.render())"></label>
         </div>
-        <div class="p-4 md:p-6 -mt-10">
-          <div class="flex items-end gap-4 mb-5">
-            <div class="relative">
-              <img src="${u.avatar}" class="w-20 h-20 rounded-full border-4 border-white shadow-lg" alt="">
-              <label class="absolute bottom-0 left-0 w-7 h-7 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-blue-700">
-                <i data-lucide="camera" class="w-3.5 h-3.5 text-white"></i>
-                <input type="file" accept="image/*" onchange="App.handleAvatarUpload(this.files[0])" class="hidden">
-              </label>
+        <header class="profile-identity">
+          <div class="profile-avatar-wrap">${avatar}<label class="profile-avatar-upload" title="تغيير الصورة الشخصية"><i data-lucide="camera"></i><input type="file" accept="image/*" aria-label="اختر الصورة الشخصية" onchange="App.handleAvatarUpload(this.files[0])"></label></div>
+          <div class="profile-identity-copy"><h1>${App.h(u.name || 'مستخدم')}</h1><p>${App.h(u.email || '')}</p>${status}</div>
+          <a href="#myplaces" class="profile-header-link"><i data-lucide="building-2"></i><span>إدارة أنشطتي</span></a>
+        </header>
+        <div class="profile-content-grid">
+          <section class="profile-edit-panel" aria-labelledby="profileEditHeading">
+            <div class="profile-panel-heading"><span class="profile-panel-icon"><i data-lucide="user-round-pen"></i></span><div><h2 id="profileEditHeading">معلومات الملف الشخصي</h2><p>حدّث بيانات التواصل والتعريف بك</p></div></div>
+            <div class="profile-edit-fields">
+              <label class="account-field"><span>الاسم</span><span class="account-input-frame"><i data-lucide="user-round" aria-hidden="true"></i><input type="text" id="profileName" autocomplete="name" value="${App.h(u.name || '')}"></span></label>
+              <label class="account-field"><span>رقم الهاتف</span><span class="account-input-frame"><i data-lucide="phone" aria-hidden="true"></i><input type="tel" id="profilePhone" dir="ltr" autocomplete="tel" value="${App.h(u.phone || '')}"></span></label>
+              <label class="account-field profile-bio-field"><span>نبذة عنك</span><span class="account-input-frame account-textarea-frame"><i data-lucide="align-right" aria-hidden="true"></i><textarea id="profileBio" rows="3" maxlength="300" placeholder="اكتب نبذة قصيرة عنك">${App.h(u.bio || '')}</textarea></span></label>
+              <button type="button" onclick="App.updateProfile()" class="account-submit profile-save-button"><i data-lucide="save"></i><span>حفظ التعديلات</span></button>
             </div>
-            <div>
-              <h3 class="text-lg font-bold">${u.name}</h3>
-              <p class="text-gray-500 text-xs">${u.email}</p>
-              ${u.verified ? '<span class="inline-flex items-center gap-1 text-blue-600 text-xs font-medium"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i>موثّق</span>' : u.active ? '<span class="inline-flex items-center gap-1 text-green-600 text-xs font-medium"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i>مفعّل</span>' : '<span class="text-gray-400 text-xs">بانتظار التفعيل</span>'}
-            </div>
-          </div>
-          <div class="space-y-3">
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">الاسم</label><input type="text" id="profileName" value="${App.h(u.name)}" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm"></div>
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">الهاتف</label><input type="tel" id="profilePhone" value="${App.h(u.phone||'')}" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm"></div>
-            <div><label class="block text-xs font-medium text-gray-700 mb-1">نبذة عنك</label><textarea id="profileBio" class="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none text-sm" rows="2">${App.h(u.bio||'')}</textarea></div>
-            <button onclick="App.updateProfile()" class="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-700 text-sm flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i>حفظ التعديلات</button>
-          </div>
+          </section>
+          <aside class="profile-shortcuts-panel" aria-labelledby="profileShortcutsHeading">
+            <div class="profile-panel-heading"><span class="profile-panel-icon profile-panel-icon--quiet"><i data-lucide="layout-grid"></i></span><div><h2 id="profileShortcutsHeading">إدارة الحساب</h2><p>وصول سريع إلى خدماتك</p></div></div>
+            <nav class="profile-shortcuts" aria-label="خيارات الحساب">
+              <a href="#myplaces" class="profile-shortcut"><span class="profile-shortcut-icon profile-shortcut-icon--blue"><i data-lucide="building-2"></i></span><span class="profile-shortcut-copy"><strong>مواقعي</strong><small>${myPlaces.length} نشاط</small></span><i data-lucide="chevron-left" class="profile-shortcut-arrow"></i></a>
+              <a href="#favorites" class="profile-shortcut"><span class="profile-shortcut-icon profile-shortcut-icon--rose"><i data-lucide="heart"></i></span><span class="profile-shortcut-copy"><strong>المفضلة</strong><small>الأماكن المحفوظة</small></span><i data-lucide="chevron-left" class="profile-shortcut-arrow"></i></a>
+              <a href="#notifications" class="profile-shortcut"><span class="profile-shortcut-icon profile-shortcut-icon--amber"><i data-lucide="bell"></i></span><span class="profile-shortcut-copy"><strong>الإشعارات</strong><small>آخر المستجدات</small></span><i data-lucide="chevron-left" class="profile-shortcut-arrow"></i></a>
+              <button type="button" onclick="Auth.logout();location.hash='home'" class="profile-shortcut profile-shortcut--logout"><span class="profile-shortcut-icon profile-shortcut-icon--slate"><i data-lucide="log-out"></i></span><span class="profile-shortcut-copy"><strong>تسجيل الخروج</strong><small>الخروج من الحساب</small></span><i data-lucide="chevron-left" class="profile-shortcut-arrow"></i></button>
+            </nav>
+          </aside>
         </div>
-      </div>
+      </article>
     </div></section>`;
   },
 
@@ -2398,7 +2395,7 @@ const App = {
   },
   async doSignup() {
     const err = document.getElementById('signupError');
-    const n = document.getElementById('signupName').value, e = document.getElementById('signupEmail').value, p = document.getElementById('signupPhone').value, pw = document.getElementById('signupPassword').value;
+    const n = document.getElementById('signupName').value, e = document.getElementById('signupEmail').value, phoneInput = document.getElementById('signupPhone').value.trim(), p = phoneInput === '77' ? '' : phoneInput, pw = document.getElementById('signupPassword').value;
     if (!n||!e||!pw) { err.querySelector('span').textContent = 'يرجى ملء الحقول المطلوبة'; err.classList.remove('hidden'); this.initIcons(); return; }
     if (pw.length < 6) { err.querySelector('span').textContent = 'كلمة المرور 6 أحرف على الأقل'; err.classList.remove('hidden'); this.initIcons(); return; }
     try {

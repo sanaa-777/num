@@ -338,6 +338,8 @@ const Auth = {
         name, email,
         phone: phone || '',
         avatar: user.photoURL,
+        coverImage: null,
+        bio: '',
         role: 'user', verified: false
       };
 
@@ -379,8 +381,13 @@ const Auth = {
         email: user.email,
         phone: userData.phone || '',
         avatar: userData.avatar || user.photoURL,
+        coverImage: userData.coverImage || null,
+        bio: userData.bio || '',
+        location: userData.location || '',
+        website: userData.website || '',
         role: userData.role || 'user',
-        verified: userData.verified || false
+        verified: userData.verified || false,
+        active: userData.active || false
       };
 
       return this.currentUser;
