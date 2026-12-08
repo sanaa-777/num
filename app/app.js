@@ -1003,32 +1003,49 @@ const App = {
   // ====== COMPLETE CATEGORY DIRECTORY ======
   render_categories() {
     const places = Data.getApprovedPlacesSync();
-    const categories = Data.getActiveCategories().map(category => ({
+    const categories = Data.getActiveCategories().map((category, index) => ({
       category,
-      count: places.filter(place => place.category === category.id).length
-    }));
-    return `<section class="py-6 md:py-10 directory-categories-page">
-      <div class="max-w-7xl mx-auto px-3 md:px-4">
-        <div class="flex items-center gap-2 text-xs text-gray-500 mb-4"><a href="#home" class="text-blue-600 hover:underline">الرئيسية</a><i data-lucide="chevron-left" class="w-3 h-3"></i><span class="text-gray-700 font-medium">جميع الأقسام</span></div>
-        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-5">
-          <div><span class="home-section-eyebrow">استكشف الدليل</span><h2 class="text-xl md:text-3xl font-bold text-gray-900">جميع الأقسام</h2><p class="text-sm text-gray-500 mt-1">تصفّح المجالات وفروعها، أو ابحث باسم القسم.</p></div>
-          <label class="directory-search relative w-full md:max-w-sm"><i data-lucide="search" class="w-4 h-4 text-gray-400 absolute right-3 top-3.5"></i><input id="categoryDirectorySearch" type="search" class="w-full" placeholder="ابحث عن قسم أو فرع..." oninput="App.filterCategoryDirectory(this.value)" aria-label="ابحث عن قسم أو فرع"></label>
+      count: places.filter(place => place.category === category.id).length,
+      originalOrder: index
+    })).sort((a, b) => b.count - a.count || a.originalOrder - b.originalOrder);
+    const totalBranches = categories.reduce((sum, item) => sum + (item.category.subs || []).length, 0);
+    const activeCategories = categories.filter(item => item.count > 0).slice(0, 4);
+    return `<section class="directory-categories-page">
+      <div class="max-w-7xl mx-auto px-3 md:px-5">
+        <div class="directory-catalog-hero">
+          <div class="flex items-center gap-2 text-xs text-blue-100/75 mb-5"><a href="#home" class="hover:text-white">الرئيسية</a><i data-lucide="chevron-left" class="w-3 h-3"></i><span class="text-white/90 font-medium">دليل المجالات</span></div>
+          <div class="directory-catalog-layout">
+            <div class="directory-catalog-copy">
+              <span class="directory-catalog-kicker"><i data-lucide="compass"></i> دليلك يبدأ من هنا</span>
+              <h2>اعثر على المجال المناسب</h2>
+              <p>استكشف قطاعات الأعمال في اليمن وانتقل مباشرةً إلى المنشآت والفروع التي تبحث عنها.</p>
+            </div>
+            <div class="directory-catalog-search-wrap">
+              <label class="directory-search directory-catalog-search relative"><i data-lucide="search" class="w-5 h-5 absolute right-4 top-4"></i><input id="categoryDirectorySearch" type="search" placeholder="ما الذي تبحث عنه؟ اكتب مجالاً أو فرعاً" oninput="App.filterCategoryDirectory(this.value)" aria-label="ابحث عن قسم أو فرع"></label>
+              <div class="directory-catalog-metrics">
+                <div><strong>${categories.length}</strong><span>مجالاً</span></div>
+                <div><strong>${totalBranches}</strong><span>تخصصاً فرعياً</span></div>
+                <div><strong>${places.length}</strong><span>منشأة مدرجة</span></div>
+              </div>
+            </div>
+          </div>
+          ${activeCategories.length ? `<div class="directory-popular-row"><span>مجالات فيها منشآت الآن</span><div>${activeCategories.map(({ category, count }) => `<a href="#category/${encodeURIComponent(category.id)}"><span>${this.h(category.name)}</span><b>${count}</b></a>`).join('')}</div></div>` : ''}
         </div>
-        <p id="categoryDirectoryCount" class="text-xs text-gray-500 mb-3">${categories.length} قسم رئيسي</p>
-        <div id="categoryDirectoryGrid" class="directory-category-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
-          ${categories.map(({ category, count }) => `<article class="directory-category-panel" data-category-search="${this.h([category.name, ...(category.subs || []).map(sub => sub.name)].join(' '))}">
+        <div class="directory-catalog-toolbar"><div><span class="directory-catalog-kicker-light"><i data-lucide="layers"></i> فهرس الدليل</span><h3>تصفّح كل المجالات</h3></div><p id="categoryDirectoryCount">${categories.length} مجالاً متاحاً</p></div>
+        <div id="categoryDirectoryGrid" class="directory-category-grid">
+          ${categories.map(({ category, count }) => `<article class="directory-category-panel" style="--category-accent:${this.h(category.color || '#2563eb')}" data-category-search="${this.h([category.name, ...(category.subs || []).map(sub => sub.name)].join(' '))}">
             <a href="#category/${encodeURIComponent(category.id)}" class="directory-category-heading">
-              <span class="directory-category-icon" style="--category-accent:${this.h(category.color || '#2563eb')}">${IB(category.icon, category.color, 'icon-lg')}</span>
-              <span class="min-w-0 flex-1"><strong>${this.h(category.name)}</strong><span>${count} ${count === 1 ? 'منشأة' : 'منشآت'} · ${(category.subs || []).length} فرع</span></span>
-              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              <span class="directory-category-icon">${IB(category.icon, category.color, 'icon-lg')}</span>
+              <span class="directory-category-copy"><strong>${this.h(category.name)}</strong><span>${count ? `${count} ${count === 1 ? 'منشأة' : 'منشآت'}` : 'تصفّح المجال'} <i></i> ${(category.subs || []).length} فرع</span></span>
+              <span class="directory-category-arrow"><i data-lucide="arrow-up-left" class="w-4 h-4"></i></span>
             </a>
-            ${(category.subs || []).length ? `<details class="directory-subcategory-details"><summary><span>تصفح الفروع</span><span>${(category.subs || []).length}</span><i data-lucide="chevron-down" class="w-4 h-4"></i></summary><div class="directory-subcategory-list">${category.subs.map(sub => {
+            ${(category.subs || []).length ? `<details class="directory-subcategory-details"><summary><span>استكشف التخصصات</span><span>${(category.subs || []).length}</span><i data-lucide="chevron-down" class="w-4 h-4"></i></summary><div class="directory-subcategory-list">${category.subs.map(sub => {
               const subCount = places.filter(place => place.subcategory === sub.id).length;
               return `<a href="#subcategory/${encodeURIComponent(category.id)}/${encodeURIComponent(sub.id)}"><span>${this.h(sub.name)}</span><small>${subCount}</small></a>`;
             }).join('')}</div></details>` : '<p class="directory-empty-subcategories">لا توجد فروع مسجلة لهذا القسم بعد</p>'}
           </article>`).join('')}
         </div>
-        <p id="categoryDirectoryEmpty" class="hidden text-center py-10 text-gray-500">لا توجد أقسام تطابق البحث.</p>
+        <div id="categoryDirectoryEmpty" class="directory-search-empty hidden"><i data-lucide="search-x"></i><strong>لم نعثر على المجال المطلوب</strong><span>جرّب كلمة أقصر أو اسماً مختلفاً للفرع.</span></div>
       </div>
     </section>`;
   },
@@ -1054,7 +1071,7 @@ const App = {
     });
     const count = document.getElementById('categoryDirectoryCount');
     const empty = document.getElementById('categoryDirectoryEmpty');
-    if (count) count.textContent = `${visible} من ${cards.length} قسم`;
+    if (count) count.textContent = normalized ? `${visible} من ${cards.length} مجال مطابق` : `${cards.length} مجالاً متاحاً`;
     if (empty) empty.classList.toggle('hidden', visible > 0);
   },
 
@@ -1938,20 +1955,8 @@ const App = {
     const activeTab = this._pricingTab || 'currencies';
     const items = Pricing.getByCategorySync(activeTab);
     const catInfo = Pricing.getCategoryInfo(activeTab);
-
-    // Country flags for currencies
-    const FLAGS = {
-      'USD': '🇺🇸', 'EUR': '🇪🇺', 'SAR': '🇸🇦', 'YER': '🇾🇪', 'AED': '🇦🇪', 'KWD': '🇰🇼',
-      'BHD': '🇧🇭', 'QAR': '🇶🇦', 'OMR': '🇴🇲', 'JOD': '🇯🇴', 'EGP': '🇪🇬', 'GBP': '🇬🇧',
-      'TRY': '🇹🇷', 'RUB': '🇷🇺', 'INR': '🇮🇳', 'PKR': '🇵🇰', 'CNY': '🇨🇳', 'JPY': '🇯🇵',
-      'AUD': '🇦🇺', 'CAD': '🇨🇦', 'CHF': '🇨🇭', 'SYP': '🇸🇾', 'SDG': '🇸🇩', 'DZD': '🇩🇿',
-      'IQD': '🇮🇶', 'LBP': '🇱🇧', 'MAD': '🇲🇦', 'TND': '🇹🇳', 'LYD': '🇱🇾', 'SOS': '🇸🇴',
-      'DJF': '🇩🇯', 'ETB': '🇪🇹', 'BRL': '🇧🇷', 'MXN': '🇲🇽', 'ZAR': '🇿🇦', 'NGN': '🇳🇬',
-      'THB': '🇹🇭', 'SGD': '🇸🇬', 'MYR': '🇲🇾', 'IDR': '🇮🇩', 'PHP': '🇵🇭', 'KRW': '🇰🇷',
-      'SEK': '🇸🇪', 'NOK': '🇳🇴', 'DKK': '🇩🇰', 'PLN': '🇵🇱', 'CZK': '🇨🇿', 'HUF': '🇭🇺',
-      'NZD': '🇳🇿', 'HKD': '🇭🇰', 'TWD': '🇹🇼', 'BDT': '🇧🇩', 'AFN': '🇦🇫', 'IRR': '🇮🇷',
-      'UAH': '🇺🇦', 'RSD': '🇷🇸', 'RON': '🇷🇴', 'BGN': '🇧🇬', 'HRK': '🇭🇷', 'ISK': '🇮🇸'
-    };
+    const allPricingItems = Pricing.getAllSync().filter(item => item.isActive !== false);
+    const latestPricingDate = allPricingItems.map(item => item.lastUpdated?.toDate?.()).filter(Boolean).sort((a, b) => b - a)[0];
 
     // Map common currency names to codes for flag lookup
     const NAME_TO_CODE = {
@@ -1972,36 +1977,31 @@ const App = {
       'الليرة اللبنانية': 'LBP', 'ليرة لبنانية': 'LBP', 'lbp': 'LBP'
     };
 
-    // Get flag or category icon
+    // Use a consistent line-icon system; currency codes remain readable text.
     function getItemIcon(item) {
       if (activeTab === 'currencies') {
-        // Try currencyCode first, then name lookup
         let code = (item.currencyCode || '').toUpperCase().trim();
-        if (!code || code.length !== 3 || !FLAGS[code]) {
-          // Try to match from name
+        if (!/^[A-Z]{3}$/.test(code)) {
           const nameLower = (item.name || '').toLowerCase();
           for (const [key, val] of Object.entries(NAME_TO_CODE)) {
             if (nameLower.includes(key.toLowerCase())) { code = val; break; }
           }
         }
-        if (code && FLAGS[code]) {
-          return `<span class="text-xl leading-none">${FLAGS[code]}</span>`;
-        }
-        return `<span class="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center shrink-0"><i data-lucide="banknote" class="w-4 h-4 text-blue-500"></i></span>`;
+        return `<span class="pricing-item-icon pricing-currency-icon"><i data-lucide="banknote"></i><small>${App.h(code || 'FX')}</small></span>`;
       }
       if (activeTab === 'metals') {
-        return `<span class="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center shrink-0"><i data-lucide="gem" class="w-4 h-4 text-amber-500"></i></span>`;
+        return `<span class="pricing-item-icon pricing-item-metals"><i data-lucide="gem"></i></span>`;
       }
       if (activeTab === 'fuel') {
-        return `<span class="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center shrink-0"><i data-lucide="fuel" class="w-4 h-4 text-red-500"></i></span>`;
+        return `<span class="pricing-item-icon pricing-item-fuel"><i data-lucide="fuel"></i></span>`;
       }
       if (activeTab === 'food') {
-        return `<span class="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center shrink-0"><i data-lucide="shopping-cart" class="w-4 h-4 text-green-500"></i></span>`;
+        return `<span class="pricing-item-icon pricing-item-food"><i data-lucide="shopping-basket"></i></span>`;
       }
       if (activeTab === 'crypto') {
-        return `<span class="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center shrink-0"><i data-lucide="bitcoin" class="w-4 h-4 text-purple-500"></i></span>`;
+        return `<span class="pricing-item-icon pricing-item-crypto"><i data-lucide="bitcoin"></i></span>`;
       }
-      return `<span class="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-4 h-4 text-gray-400"></i></span>`;
+      return `<span class="pricing-item-icon"><i data-lucide="circle"></i></span>`;
     }
 
     // Price change indicator
@@ -2025,55 +2025,46 @@ const App = {
     // Section color
     const sectionColor = catInfo?.color || '#3b82f6';
 
-    return `<section class="py-6 md:py-8">
-      <div class="max-w-4xl mx-auto px-3">
-        <!-- Breadcrumb -->
-        <div class="flex items-center gap-2 text-xs text-gray-500 mb-4">
-          <a href="#home" class="text-blue-600 hover:underline flex items-center gap-1"><i data-lucide="home" class="w-3 h-3"></i>الرئيسية</a>
-          <i data-lucide="chevron-left" class="w-3 h-3"></i>
-          <span class="text-gray-700 font-medium">أسعار اليوم</span>
-        </div>
+    return `<section class="pricing-page-shell">
+      <div class="max-w-7xl mx-auto px-3 md:px-5">
+        <div class="pricing-breadcrumb"><a href="#home"><i data-lucide="home"></i>الرئيسية</a><i data-lucide="chevron-left"></i><span>مؤشرات السوق</span></div>
+        <header class="pricing-hero" style="--pricing-accent:${sectionColor}">
+          <div class="pricing-hero-copy">
+            <span class="pricing-eyebrow"><i data-lucide="activity"></i> متابعة السوق المحلي</span>
+            <h2>أسعار اليوم</h2>
+            <p>مؤشرات منظمة وواضحة لمتابعة الأسعار المتاحة في الدليل.</p>
+            <div class="pricing-hero-meta"><span><i data-lucide="database"></i>${allPricingItems.length} مؤشر منشور</span><span><i data-lucide="clock-3"></i>${latestPricingDate ? `آخر تحديث ${latestPricingDate.toLocaleDateString('ar')}` : 'التحديثات تُدار من فريق الدليل'}</span></div>
+          </div>
+          <div class="pricing-hero-graphic" aria-hidden="true"><div class="pricing-graphic-orbit pricing-graphic-orbit-one"></div><div class="pricing-graphic-orbit pricing-graphic-orbit-two"></div><span><i data-lucide="bar-chart-3"></i></span><div class="pricing-graphic-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        </header>
 
-        <!-- Title -->
-        <h2 class="text-xl md:text-2xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-          <i data-lucide="trending-up" class="w-6 h-6" style="color:${sectionColor}"></i>
-          أسعار اليوم
-        </h2>
-
-        <!-- Category Tabs -->
-        <div class="flex gap-2 mb-5 overflow-x-auto pb-2 scrollbar-hide">
+        <div class="pricing-section-heading"><div><span>استكشف حسب النوع</span><h3>مؤشرات الأسعار</h3></div><p>${categories.length} فئات للمتابعة</p></div>
+        <div class="pricing-category-tabs" role="tablist" aria-label="فئات الأسعار">
           ${categories.map(c => `
             <button onclick="App._pricingTab='${c.id}';App.render()"
-              class="px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === c.id
-                  ? 'text-white shadow-md'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }"
-              ${activeTab === c.id ? `style="background:${c.color}"` : ''}>
-              <i data-lucide="${c.icon}" class="w-3.5 h-3.5"></i>${c.name}
+              class="pricing-category-tab ${activeTab === c.id ? 'is-active' : ''}"
+              style="--tab-accent:${c.color}" role="tab" aria-selected="${activeTab === c.id}">
+              <span class="pricing-tab-icon"><i data-lucide="${c.icon}"></i></span><span class="pricing-tab-label">${c.name}</span>
+              <small>${Pricing.getByCategorySync(c.id).length}</small>
             </button>
           `).join('')}
         </div>
 
         ${items.length ? `
-        <!-- Pricing Table -->
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <!-- Table Header -->
-          <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <div class="pricing-data-card">
+          <div class="pricing-table-heading">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full" style="background:${sectionColor}"></span>
-              <h3 class="text-sm font-bold text-gray-800">${catInfo?.name || 'الأسعار'}</h3>
-              <span class="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">${items.length} عنصر</span>
+              <span class="pricing-heading-icon" style="--tab-accent:${sectionColor}"><i data-lucide="${catInfo?.icon || 'bar-chart-3'}"></i></span>
+              <div><h3>${catInfo?.name || 'الأسعار'}</h3><span>${items.length} ${items.length === 1 ? 'سعر متاح' : 'أسعار متاحة'}</span></div>
             </div>
-            <span class="text-[11px] text-gray-400 flex items-center gap-1">
-              <i data-lucide="clock" class="w-3 h-3"></i>
-              ${items.length && items[0]?.lastUpdated?.toDate ? items[0].lastUpdated.toDate().toLocaleDateString('ar') : 'غير محدد'}
+            <span class="pricing-update-stamp">
+              <i data-lucide="clock-3"></i>
+              ${items[0]?.lastUpdated?.toDate ? `آخر تحديث ${items[0].lastUpdated.toDate().toLocaleDateString('ar')}` : 'تحديثات الدليل'}
             </span>
           </div>
 
-          <!-- Responsive Table -->
-          <div class="overflow-x-auto">
-            <table class="w-full">
+          <div class="overflow-x-auto pricing-table-wrap">
+            <table class="pricing-table w-full">
               <thead>
                 <tr class="bg-gray-50/80">
                   <th class="text-[12px] font-bold text-gray-500 text-right px-4 py-2.5">${cols.col1}</th>
@@ -2111,13 +2102,9 @@ const App = {
         </div>
         ` : `
         <!-- Empty State -->
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm">
-          <div class="text-center py-16">
-            <div class="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-3">
-              <i data-lucide="trending-up" class="w-8 h-8 text-gray-300"></i>
-            </div>
-            <p class="text-sm text-gray-400 mb-1">لا توجد أسعار في هذا القسم</p>
-            <p class="text-[12px] text-gray-300">يتم تحديث الأسعار من قبل الإدارة</p>
+        <div class="pricing-empty-state" style="--tab-accent:${sectionColor}">
+          <div class="pricing-empty-art"><span class="pricing-empty-icon"><i data-lucide="${catInfo?.icon || 'bar-chart-3'}"></i></span><i data-lucide="sparkles" class="pricing-empty-spark"></i><span class="pricing-empty-line"></span></div>
+          <div class="pricing-empty-copy"><span class="pricing-eyebrow pricing-eyebrow-light">${catInfo?.name || 'الأسعار'}</span><h3>لا توجد أسعار منشورة حالياً</h3><p>لم تُضف الإدارة بيانات لهذه الفئة بعد. ستظهر المؤشرات هنا عند توفرها، من دون عرض قيم تقديرية.</p><div class="pricing-empty-note"><i data-lucide="shield-check"></i><span>نعرض الأسعار المنشورة فقط حفاظاً على دقة المعلومات.</span></div>
           </div>
         </div>
         `}
