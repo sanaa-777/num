@@ -1977,17 +1977,22 @@ const App = {
       'الليرة اللبنانية': 'LBP', 'ليرة لبنانية': 'LBP', 'lbp': 'LBP'
     };
 
+    // Keep currency codes beside the instrument name, not beneath a price column.
+    function getCurrencyCode(item) {
+      let code = (item.currencyCode || '').toUpperCase().trim();
+      if (!/^[A-Z]{3}$/.test(code)) {
+        const nameLower = (item.name || '').toLowerCase();
+        for (const [key, val] of Object.entries(NAME_TO_CODE)) {
+          if (nameLower.includes(key.toLowerCase())) { code = val; break; }
+        }
+      }
+      return /^[A-Z]{3}$/.test(code) ? code : '';
+    }
+
     // Use a consistent line-icon system; currency codes remain readable text.
     function getItemIcon(item) {
       if (activeTab === 'currencies') {
-        let code = (item.currencyCode || '').toUpperCase().trim();
-        if (!/^[A-Z]{3}$/.test(code)) {
-          const nameLower = (item.name || '').toLowerCase();
-          for (const [key, val] of Object.entries(NAME_TO_CODE)) {
-            if (nameLower.includes(key.toLowerCase())) { code = val; break; }
-          }
-        }
-        return `<span class="pricing-item-icon pricing-currency-icon"><i data-lucide="banknote"></i><small>${App.h(code || 'FX')}</small></span>`;
+        return `<span class="pricing-item-icon pricing-currency-icon"><i data-lucide="banknote"></i></span>`;
       }
       if (activeTab === 'metals') {
         return `<span class="pricing-item-icon pricing-item-metals"><i data-lucide="gem"></i></span>`;
@@ -2064,7 +2069,7 @@ const App = {
           </div>
 
           <div class="overflow-x-auto pricing-table-wrap">
-            <table class="pricing-table w-full">
+            <table class="pricing-table pricing-table-ledger w-full" aria-label="${App.h(catInfo?.name || 'الأسعار')}">
               <thead>
                 <tr class="bg-gray-50/80">
                   <th class="text-[12px] font-bold text-gray-500 text-right px-4 py-2.5">${cols.col1}</th>
@@ -2074,23 +2079,24 @@ const App = {
               </thead>
               <tbody class="divide-y divide-gray-50">
                 ${items.map((item, i) => `
-                  <tr class="hover:bg-gray-50/50 transition-colors">
-                    <td class="px-4 py-3">
-                      <div class="flex items-center gap-2.5">
+                  <tr class="pricing-ledger-row">
+                    <td class="pricing-name-cell">
+                      <div class="pricing-item-wrap">
                         ${getItemIcon(item)}
-                        <div>
-                          <div class="text-[14px] font-bold text-gray-900">${App.h(item.name || item.currencyName || '')}</div>
-                          ${item.unit ? `<div class="text-[11px] text-gray-400">${App.h(item.unit)}</div>` : ''}
+                        <div class="pricing-item-copy">
+                          <div class="pricing-item-title">${App.h(item.name || item.currencyName || '')}${['currencies', 'crypto'].includes(activeTab) && getCurrencyCode(item) ? `<span class="pricing-item-code">${App.h(getCurrencyCode(item))}</span>` : ''}</div>
+                          ${item.unit ? `<div class="pricing-item-unit">${App.h(item.unit)}</div>` : ''}
                         </div>
                       </div>
                     </td>
-                    <td class="px-4 py-3 text-center">
-                      <span class="text-[14px] font-bold text-gray-900 tabular-nums">${App.h(item.buyPrice || '-')}</span>
-                      ${item.currencyCode ? `<div class="text-[10px] text-gray-400">${App.h(item.currencyCode)}</div>` : ''}
+                    <td class="pricing-value-cell" data-label="${App.h(cols.col2)}">
+                      <span class="pricing-mobile-label">${App.h(cols.col2)}</span>
+                      <span class="pricing-value-main">${App.h(item.buyPrice || '-')}</span>
                     </td>
-                    <td class="px-4 py-3">
-                      <div class="flex items-center gap-1.5 justify-center">
-                        <span class="text-[14px] font-bold text-gray-900 tabular-nums">${App.h(item.sellPrice || '-')}</span>
+                    <td class="pricing-value-cell" data-label="${App.h(cols.col3)}">
+                      <span class="pricing-mobile-label">${App.h(cols.col3)}</span>
+                      <div class="pricing-value-group">
+                        <span class="pricing-value-main">${App.h(item.sellPrice || '-')}</span>
                         ${priceChange(item)}
                       </div>
                     </td>
