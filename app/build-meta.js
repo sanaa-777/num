@@ -1,5 +1,5 @@
 window.__APP_BUILD__ = Object.freeze({
-  version: '20261208155649',
-  commit: 'e1424a7',
-  deployedAt: '2026-12-08T15:56:49.141Z'
+  version: '20261209225455',
+  commit: '5c075c4',
+  deployedAt: '2026-12-09T22:54:55.275Z'
 });

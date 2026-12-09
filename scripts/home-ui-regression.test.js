@@ -14,6 +14,8 @@ assert.match(app, /aria-expanded="false" id="mobileSearchToggle"/,
   'mobile search toggle must expose its collapsed state');
 assert.match(app, /doSearch\('mobileSearchInput'\)/,
   'mobile search submit button must submit the mobile field');
+assert.match(styles, /\.home-search-field input, \.home-search-field button\s*\{\s*min-height:\s*44px/,
+  'the homepage search controls must remain touch-friendly on compact phones');
 assert.match(app, /doSearch\(inputId\)[\s\S]*?const activeInput = inputId \? document\.getElementById\(inputId\) : null/,
   'search submission must prefer the field that initiated it');
 assert.match(app, /mobileSearchInput: 'mobileSearchSuggestions'/,
@@ -30,6 +32,8 @@ assert.match(app, /homepageCategories[\s\S]*?\.filter\(item => item\.count > 0\)
   'the homepage prioritizes up to four active categories that contain approved listings');
 assert.match(app, /href="#categories" class="directory-browse-all"/,
   'the homepage keeps a clear route to the complete category directory');
+assert.match(styles, /\.home-section-heading-row\s*>\s*a\s*\{[^}]*min-height:\s*44px/,
+  'homepage section links expose touch-friendly target sizes');
 assert.match(app, /render_categories\(\)[\s\S]*?categoryDirectorySearch[\s\S]*?filterCategoryDirectory\(query\)/,
   'the complete category directory includes a live search across categories and their subcategories');
 assert.match(app, /href="#subcategory\/\$\{encodeURIComponent\(category\.id\)\}\/\$\{encodeURIComponent\(sub\.id\)\}"/,

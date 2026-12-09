@@ -555,7 +555,7 @@ const App = {
     const current = this.currentView;
     return `
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-dark-900 border-t border-gray-200 dark:border-dark-700 safe-area-bottom bottom-nav-shadow">
-      <div class="flex items-center justify-around px-2 py-1">
+      <div class="bottom-nav-items flex items-center justify-around px-2 py-1">
         <a href="#home" class="bottom-nav-item ${current === 'home' ? 'active' : ''}">
           <i data-lucide="home" class="bottom-nav-icon"></i>
           <span class="bottom-nav-label">الرئيسية</span>
@@ -747,7 +747,7 @@ const App = {
     <header class="site-header md:hidden bg-white dark:bg-dark-900 shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-dark-700 safe-area-top">
       <div class="mobile-header-inner px-3 py-2 flex items-center justify-between gap-2">
         <a href="#home" class="mobile-brand flex items-center gap-2 shrink-0" aria-label="${isAr ? 'العودة إلى الرئيسية' : 'Go to home'}">
-          <img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="brand-logo mobile-brand-logo" fetchpriority="high">
+          <picture><source srcset="/assets/branding/logo-transparent-256.webp" type="image/webp"><img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="brand-logo mobile-brand-logo" fetchpriority="high"></picture>
         </a>
         <div class="flex items-center gap-1">
           <button onclick="App.toggleMobileSearch()" class="mobile-header-btn" aria-label="${isAr ? 'فتح البحث' : 'Open search'}" aria-controls="mobileSearchBar" aria-expanded="false" id="mobileSearchToggle">
@@ -781,7 +781,7 @@ const App = {
       <div class="max-w-7xl mx-auto px-4 lg:px-6">
         <div class="site-header-main flex items-center justify-between py-3 gap-6">
           <a href="#home" class="site-brand flex items-center gap-3 shrink-0" aria-label="${isAr ? 'العودة إلى الرئيسية' : 'Go to home'}">
-            <img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="brand-logo brand-logo-header" width="1024" height="559" fetchpriority="high">
+            <picture><source srcset="/assets/branding/logo-transparent-256.webp" type="image/webp"><img src="/assets/branding/logo-transparent.png" alt="${isAr ? 'شعار الدليل اليمني' : 'Yemen Guide'}" class="brand-logo brand-logo-header" width="1024" height="559" fetchpriority="high"></picture>
           </a>
           <div class="site-header-search flex-1 max-w-xl">
             <div class="site-header-search-field relative">
@@ -929,19 +929,19 @@ const App = {
 
     ${latestOffers.length ? `<section class="bg-white py-4 md:py-10">
       <div class="max-w-7xl mx-auto px-3">
-        <div class="flex items-center justify-between mb-2 md:mb-4"><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 md:w-5 md:h-5 text-orange-500"></i>أحدث العروض</h3><a href="#offers" class="text-blue-600 text-xs font-medium hover:underline">عرض الكل</a></div>
+        <div class="home-section-heading-row flex items-center justify-between mb-2 md:mb-4"><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 md:w-5 md:h-5 text-orange-500"></i>أحدث العروض</h3><a href="#offers" class="text-blue-600 text-xs font-medium hover:underline">عرض الكل</a></div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3">${latestOffers.map(o => this.renderSectionCard(o, 'offer', '#f97316', 'tag')).join('')}</div>
       </div>
     </section>` : ''}
     ${latestJobs.length ? `<section class="bg-white py-4 md:py-10">
       <div class="max-w-7xl mx-auto px-3">
-        <div class="flex items-center justify-between mb-2 md:mb-4"><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="briefcase" class="w-4 h-4 md:w-5 md:h-5 text-blue-500"></i>أحدث الوظائف</h3><a href="#jobs" class="text-blue-600 text-xs font-medium hover:underline">عرض الكل</a></div>
+        <div class="home-section-heading-row flex items-center justify-between mb-2 md:mb-4"><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="briefcase" class="w-4 h-4 md:w-5 md:h-5 text-blue-500"></i>أحدث الوظائف</h3><a href="#jobs" class="text-blue-600 text-xs font-medium hover:underline">عرض الكل</a></div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3">${latestJobs.map(j => this.renderSectionCard(j, 'job', '#3b82f6', 'briefcase')).join('')}</div>
       </div>
     </section>` : ''}
     ${latestEvents.length ? `<section class="bg-white py-4 md:py-10">
       <div class="max-w-7xl mx-auto px-3">
-        <div class="flex items-center justify-between mb-2 md:mb-4"><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="calendar" class="w-4 h-4 md:w-5 md:h-5 text-green-500"></i>أحدث الفعاليات</h3><a href="#events" class="text-blue-600 text-xs font-medium hover:underline">عرض الكل</a></div>
+        <div class="home-section-heading-row flex items-center justify-between mb-2 md:mb-4"><h3 class="text-sm md:text-lg font-bold text-gray-900 flex items-center gap-2"><i data-lucide="calendar" class="w-4 h-4 md:w-5 md:h-5 text-green-500"></i>أحدث الفعاليات</h3><a href="#events" class="text-blue-600 text-xs font-medium hover:underline">عرض الكل</a></div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3">${latestEvents.map(ev => this.renderSectionCard(ev, 'event', '#22c55e', 'calendar')).join('')}</div>
       </div>
     </section>` : ''}

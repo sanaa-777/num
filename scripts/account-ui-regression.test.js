@@ -30,6 +30,9 @@ assert.ok(auth.includes('coverImage: userData.coverImage || null') && auth.inclu
 
 for (const rule of ['.account-auth-page', '.account-profile-page', '.profile-identity', '.profile-cover', '.profile-shortcuts']) assert.ok(css.includes(rule), `missing account UI styles: ${rule}`);
 assert.ok(css.includes('@media (max-width: 760px)') && css.includes('@media (max-width: 420px)'), 'tablet/mobile responsive breakpoints remain');
+assert.ok(app.includes('class="bottom-nav-items flex items-center justify-around px-2 py-1"') && css.includes('.bottom-nav-items > .bottom-nav-item') && css.includes('flex: 1 1 0;'), 'bottom navigation items shrink evenly on very narrow screens');
+assert.ok(app.includes('logo-transparent-256.webp') && app.includes('type="image/webp"') && app.includes('logo-transparent.png'), 'headers use an optimized logo with a PNG fallback');
+assert.ok(css.includes('.profile-avatar-upload { width: 44px; height: 44px; }') && css.includes('min-height: 44px; padding: .45rem .6rem;'), 'mobile profile upload controls preserve touch-friendly target sizes');
 assert.ok(css.includes('.dark .account-auth-page') && css.includes('.dark .account-profile-card'), 'dark mode is supported');
 
 console.log('Account UI regression tests passed (static markup/styles; no Firebase writes).');

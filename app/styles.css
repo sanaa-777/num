@@ -1264,6 +1264,13 @@ section {
   font-family: var(--font-arabic);
 }
 
+.bottom-nav-items > .bottom-nav-item,
+.bottom-nav-items > .bottom-nav-item-add {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
 .bottom-nav-item-add {
   display: flex;
   flex-direction: column;
@@ -1495,7 +1502,7 @@ i[data-lucide] {
 
 /* Category discovery and manually controlled place gallery */
 .directory-browse-all {
-  min-height: 42px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1946,8 +1953,10 @@ i[data-lucide] {
   .home-hero-kicker { margin-bottom: 0.55rem; font-size: 0.68rem; }
   .home-hero-description { display: block !important; margin: 0.25rem auto 1rem !important; font-size: 0.8rem !important; }
   .home-search-field { min-height: 54px; border-radius: 15px !important; }
+  .home-search-field input, .home-search-field button { min-height: 44px; }
   .home-search-field input { padding-block: 0.7rem !important; font-size: 0.82rem !important; }
   .home-search-field button { min-width: 84px; border-radius: 11px; }
+  .home-section-heading-row > a { display: inline-flex; min-height: 44px; align-items: center; padding-inline: .2rem; }
   .home-stat-section { padding-block: 0.7rem; }
   .home-stat-grid { gap: 0.55rem !important; }
   .home-stat-card { min-height: 67px; gap: 0.55rem; padding: 0.55rem 0.65rem; border-radius: 13px; }
@@ -2434,6 +2443,10 @@ i[data-lucide] {
   .profile-shortcut-copy strong { font-size: .68rem; }
   .profile-shortcut-copy small { font-size: .58rem; }
   .profile-shortcut-arrow { width: 13px; height: 13px; }
+  .account-input-frame input { min-height: 44px; }
+  .account-forgot-row button, .account-auth-switch a { display: inline-flex; min-height: 44px; align-items: center; }
+  .profile-header-link { min-height: 44px; }
+  .profile-avatar-upload { width: 44px; height: 44px; }
 }
 @media (max-width: 420px) {
   .account-auth-page--signup .account-form-fields { grid-template-columns: 1fr; }
@@ -2444,7 +2457,7 @@ i[data-lucide] {
   .profile-avatar-wrap { width: 73px; height: 73px; }
   .profile-identity-copy h1 { font-size: .98rem; }
   .profile-identity-copy > p { font-size: .62rem; }
-  .profile-cover-upload { inset-inline-end: .65rem; bottom: .65rem; min-height: 37px; padding: .45rem .6rem; font-size: .65rem; }
+  .profile-cover-upload { inset-inline-end: .65rem; bottom: .65rem; min-height: 44px; padding: .45rem .6rem; font-size: .65rem; }
   .profile-edit-fields { grid-template-columns: 1fr; }
   .profile-edit-fields > * { grid-column: 1 / -1; }
   .profile-save-button { width: 100%; }
