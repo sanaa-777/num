@@ -4,12 +4,17 @@ const fs = require('node:fs');
 const app = fs.readFileSync('app/app.js', 'utf8');
 const data = fs.readFileSync('app/data-firestore.js', 'utf8');
 const auth = fs.readFileSync('app/auth-firestore.js', 'utf8');
+const html = fs.readFileSync('index.html', 'utf8');
 const managerFiles = [
   'app/offers-firestore.js',
   'app/jobs-firestore.js',
   'app/events-firestore.js',
   'app/pricing-firestore.js'
 ];
+
+const externalScripts = [...html.matchAll(/<script\b[^>]*\bsrc=["'][^"']+["'][^>]*>/g)].map(([tag]) => tag);
+assert.ok(externalScripts.length > 0, 'index includes external app scripts');
+assert.ok(externalScripts.every(tag => /\bdefer\b/.test(tag)), 'all external scripts are deferred to avoid blocking initial HTML parsing');
 
 const preloadCall = app.indexOf('Data.preloadHome()');
 const firstRouteRender = app.indexOf('this.handleRoute();', preloadCall);
